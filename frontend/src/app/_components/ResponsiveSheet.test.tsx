@@ -41,7 +41,7 @@ describe("ResponsiveSheet", () => {
         <p>Sheet content</p>
       </ResponsiveSheet>,
     );
-    expect(document.body).toHaveStyle({ overflow: "" });
+    expect(document.body).not.toHaveStyle({ overflow: "hidden" });
 
     rerender(
       <ResponsiveSheet isOpen={true} onClose={vi.fn()}>
@@ -50,7 +50,7 @@ describe("ResponsiveSheet", () => {
     );
     expect(document.body).toHaveStyle({ overflow: "hidden" });
     unmount();
-    expect(document.body).toHaveStyle({ overflow: "" });
+    expect(document.body).not.toHaveStyle({ overflow: "hidden" });
   });
 
   it("calls onClose when the backdrop is clicked", async () => {

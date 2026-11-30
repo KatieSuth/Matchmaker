@@ -22,6 +22,15 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_API_URL: "http://localhost/api",
     },
+    // MSW 3 intercepts below jsdom's XHR layer, so jsdom applies real CORS checks to mocked
+    // responses. Serving the test page from the same origin as NEXT_PUBLIC_API_URL keeps API
+    // calls same-origin (no preflights, no CORS headers needed on every handler), matching the
+    // production setup where the edge proxy serves the frontend and API from one origin.
+    environmentOptions: {
+      jsdom: {
+        url: "http://localhost/",
+      },
+    },
     exclude: ["**/node_modules/**", "**/.next/**", "../e2e/**"],
     coverage: {
       provider: "v8",

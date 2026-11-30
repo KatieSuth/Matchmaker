@@ -26,10 +26,10 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   };
 }
 
-// `onUnhandledRequest: "error"` means a request that doesn't match any handler fails the test
+// `onUnhandledFrame: "error"` means a request that doesn't match any handler fails the test
 // immediately (instead of silently hitting the real network or resolving with a MSW warning),
 // which surfaces missing/mistyped handlers as loud test failures rather than flaky timeouts.
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 afterEach(() => {
   // A `server.use(...)` override in one test must not bleed into the next.
