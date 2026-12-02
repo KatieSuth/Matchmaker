@@ -73,6 +73,10 @@ type MockStore struct {
 	UpsertRegistrationForEventFn    func(ctx context.Context, eventID, userID uuid.UUID, canSubstitute, canLobbyHost bool, duoRequest *string) error
 	UpsertRegistrationsForGroupFn   func(ctx context.Context, groupID, userID uuid.UUID, registrations []RegistrationUpsertItem, duoRequest *string) error
 	DeleteRegistrationForEventFn    func(ctx context.Context, eventID, targetUserID, actorUserID uuid.UUID) error
+
+	// host bans
+	GetBanImpactFn          func(ctx context.Context, groupID, hostID, targetUserID uuid.UUID) (model.BanImpact, error)
+	BanUserFromHostEventsFn func(ctx context.Context, groupID, hostID, targetUserID uuid.UUID, settings matchmaking.Settings) error
 }
 
 func (m *MockStore) WithTx(ctx context.Context, fn func(Store) error) error {
@@ -274,4 +278,12 @@ func (m *MockStore) UpsertRegistrationsForGroup(ctx context.Context, groupID, us
 
 func (m *MockStore) DeleteRegistrationForEvent(ctx context.Context, eventID, targetUserID, actorUserID uuid.UUID) error {
 	return m.DeleteRegistrationForEventFn(ctx, eventID, targetUserID, actorUserID)
+}
+
+func (m *MockStore) GetBanImpact(ctx context.Context, groupID, hostID, targetUserID uuid.UUID) (model.BanImpact, error) {
+	return m.GetBanImpactFn(ctx, groupID, hostID, targetUserID)
+}
+
+func (m *MockStore) BanUserFromHostEvents(ctx context.Context, groupID, hostID, targetUserID uuid.UUID, settings matchmaking.Settings) error {
+	return m.BanUserFromHostEventsFn(ctx, groupID, hostID, targetUserID, settings)
 }

@@ -450,6 +450,8 @@ func main() {
 			events.PATCH("/:groupId/registration", h.UpdateEventGroupRegistrationStatusHandler)
 			events.POST("/:groupId/teams", h.CreateTeamsHandler)
 			events.DELETE("/:groupId/teams", h.DeleteTeamsHandler)
+			events.GET("/:groupId/bans/:userId/impact", h.GetBanImpactHandler)
+			events.POST("/:groupId/bans", h.BanPlayerHandler)
 		}
 
 		registrations := protected.Group("/registrations")

@@ -3,6 +3,8 @@
 // pass a partial override for the fields a given test cares about instead of hand-rolling the
 // whole shape. Keep these in sync with `_types/types.ts` when the backend contract changes.
 import {
+  BanImpact,
+  BanImpactGroup,
   CompleteAuthResponse,
   CreateTeamsResponse,
   DiscordGuild,
@@ -258,6 +260,30 @@ export function buildCreateTeamsResponse(overrides: Partial<CreateTeamsResponse>
 export function buildCompleteAuthResponse(overrides: Partial<CompleteAuthResponse> = {}): CompleteAuthResponse {
   return {
     access_token: "test-access-token",
+    ...overrides,
+  };
+}
+
+/** One affected series in a ban preview; defaults to an unplaced registration (no team impact). */
+export function buildBanImpactGroup(overrides: Partial<BanImpactGroup> = {}): BanImpactGroup {
+  return {
+    group_id: nextId("group"),
+    name: "Friday Customs",
+    is_current_group: false,
+    registration_count: 1,
+    teams_will_be_deleted: false,
+    blocked_by_team: false,
+    blocking_game_numbers: [],
+    ...overrides,
+  };
+}
+
+/** Ban preview; `blocked` is derived from the groups unless overridden. */
+export function buildBanImpact(overrides: Partial<BanImpact> = {}): BanImpact {
+  const groups = overrides.groups ?? [];
+  return {
+    groups,
+    blocked: groups.some((group) => group.blocked_by_team),
     ...overrides,
   };
 }

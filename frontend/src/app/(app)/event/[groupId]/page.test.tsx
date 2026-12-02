@@ -4,6 +4,8 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  buildBanImpact,
+  buildBanImpactGroup,
   buildEventGroupDetail,
   buildEventGroupEvent,
   buildEventLobby,
@@ -634,12 +636,12 @@ describe("EventGroupPage", () => {
     await user.click(screen.getByRole("button", { name: "Show one at a time" }));
 
     await openRegistrationMenu(user, "Alice");
-    await user.click(screen.getByRole("button", { name: "Show More Details" }));
+    await user.click(screen.getByRole("menuitem", { name: "Show More Details" }));
     expect(await screen.findByRole("dialog", { name: "Registration Details" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close sheet" }));
 
     await openRegistrationMenu(user, "Alice");
-    await user.click(screen.getByRole("button", { name: "Swap" }));
+    await user.click(screen.getByRole("menuitem", { name: "Swap" }));
     expect(await screen.findByRole("dialog", { name: /Swap / })).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Player to swap with" }));
     await user.click(await screen.findByRole("option", { name: /Bob/ }));
@@ -647,16 +649,16 @@ describe("EventGroupPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Swap / })).not.toBeInTheDocument());
 
     await openRegistrationMenu(user, "Alice");
-    await user.click(screen.getByRole("button", { name: "Make Lobby Host" }));
+    await user.click(screen.getByRole("menuitem", { name: "Make Lobby Host" }));
     expect(await screen.findByRole("dialog", { name: /Make .* Lobby Host/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Yes, make lobby host" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Make .* Lobby Host/ })).not.toBeInTheDocument());
 
     await openRegistrationMenu(user, "Subby");
-    await user.click(screen.getByRole("button", { name: "Move to Unplaced" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move to Unplaced" }));
 
     await openRegistrationMenu(user, "Loose Player");
-    await user.click(screen.getByRole("button", { name: "Move to Substitutes" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move to Substitutes" }));
     expect(await screen.findByRole("dialog", { name: /Move .* to subs/ })).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Lobby sub pool" }));
     await user.click(await screen.findByRole("option", { name: "Lobby 1" }));
@@ -677,7 +679,7 @@ describe("EventGroupPage", () => {
     expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
 
     await openRegistrationMenu(user, "Guest");
-    await user.click(screen.getByRole("button", { name: "Delete for Game 1" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete for Game 1" }));
     expect(await screen.findByRole("dialog", { name: "Delete Registration for Game 1" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete Registration" }));
     await waitFor(() =>
@@ -692,7 +694,7 @@ describe("EventGroupPage", () => {
     expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
 
     await openRegistrationMenu(user, "Guest");
-    await user.click(screen.getByRole("button", { name: "Delete All" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete All" }));
     expect(await screen.findByRole("dialog", { name: /Delete All Registrations From / })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: /Delete All Registrations From / })).not.toBeInTheDocument();
@@ -712,5 +714,149 @@ describe("EventGroupPage", () => {
     const { container } = renderWithProviders(<EventGroupPage />, { user: GUEST, isAuthenticated: true });
     expect(await screen.findByRole("region", { name: regionName })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+  describe("Ban Player", () => {
+    const BAN_IMPACT_URL = `${TEST_API_URL}/events/${GROUP_ID}/bans/:userId/impact`;
+    const BAN_URL = `${TEST_API_URL}/events/${GROUP_ID}/bans`;
+    const banDialog = () => screen.findByRole("dialog", { name: /^Ban Guest/ });
+
+    it("bans from the player menu, then reloads the group without the player", async () => {
+      let groupLoads = 0;
+      let banBody: unknown;
+      const withoutGuest = groupPayload({
+        events: [buildEventGroupEvent({ id: "event-1", registrations: [], lobbies: [], unplaced: [], lobbies_count: 0 })],
+      });
+      server.use(
+        http.get(`${TEST_API_URL}/events/${GROUP_ID}/access`, () => new HttpResponse(null, { status: 204 })),
+        http.get(`${TEST_API_URL}/events/${GROUP_ID}`, () => {
+          groupLoads += 1;
+          return HttpResponse.json(groupLoads === 1 ? groupPayload() : withoutGuest);
+        }),
+        http.get(BAN_IMPACT_URL, () =>
+          HttpResponse.json(buildBanImpact({ groups: [buildBanImpactGroup({ is_current_group: true })] })),
+        ),
+        http.post(BAN_URL, async ({ request }) => {
+          banBody = await request.json();
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<EventGroupPage />, { user: HOST, isAuthenticated: true });
+      expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
+
+      await openRegistrationMenu(user, "Guest");
+      await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+      const dialog = await banDialog();
+      expect(await within(dialog).findByText("This event (1 game)")).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole("button", { name: "Ban Player" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Ban Guest/ })).not.toBeInTheDocument());
+      expect(banBody).toEqual({ user_id: GUEST.id });
+      await waitFor(() => expect(groupLoads).toBe(2));
+      await waitFor(() => expect(screen.queryByText(/^Guest\b/)).not.toBeInTheDocument());
+    });
+
+    it("keeps the ban disabled and sends nothing when the preview is blocked", async () => {
+      let banRequests = 0;
+      stubGroup(groupPayload());
+      server.use(
+        http.get(BAN_IMPACT_URL, () =>
+          HttpResponse.json(
+            buildBanImpact({
+              groups: [buildBanImpactGroup({ is_current_group: true, blocked_by_team: true, blocking_game_numbers: [2] })],
+            }),
+          ),
+        ),
+        http.post(BAN_URL, () => {
+          banRequests += 1;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<EventGroupPage />, { user: HOST, isAuthenticated: true });
+      expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
+
+      await openRegistrationMenu(user, "Guest");
+      await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+      const dialog = await banDialog();
+      expect(await within(dialog).findByText("Can't ban yet")).toBeInTheDocument();
+      const confirm = within(dialog).getByRole("button", { name: "Ban Player" });
+      expect(confirm).toBeDisabled();
+
+      await user.click(confirm);
+      expect(banRequests).toBe(0);
+    });
+
+    it("shows the backend message in the sheet when the ban is rejected after the preview (409)", async () => {
+      stubGroup(groupPayload());
+      server.use(
+        http.post(BAN_URL, () =>
+          HttpResponse.json({ status: "error", message: "Swap this player with a substitute before banning" }, { status: 409 }),
+        ),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<EventGroupPage />, { user: HOST, isAuthenticated: true });
+      expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
+
+      await openRegistrationMenu(user, "Guest");
+      await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+      const dialog = await banDialog();
+      await waitFor(() => expect(within(dialog).getByRole("button", { name: "Ban Player" })).toBeEnabled());
+      await user.click(within(dialog).getByRole("button", { name: "Ban Player" }));
+
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "Swap this player with a substitute before banning",
+      );
+      expect(screen.getByRole("dialog", { name: /^Ban Guest/ })).toBeInTheDocument();
+    });
+
+    it("cancelling closes the sheet, sends no ban, and returns focus to the player's menu button", async () => {
+      let banRequests = 0;
+      stubGroup(groupPayload());
+      server.use(
+        http.post(BAN_URL, () => {
+          banRequests += 1;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<EventGroupPage />, { user: HOST, isAuthenticated: true });
+      expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
+
+      await openRegistrationMenu(user, "Guest");
+      const card = screen.getByText(/^Guest\b/).closest("div.card") as HTMLElement;
+      const trigger = within(card).getByRole("button", { name: "Registration actions" });
+      await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+      const dialog = await banDialog();
+
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("dialog", { name: /^Ban Guest/ })).not.toBeInTheDocument();
+      expect(banRequests).toBe(0);
+      expect(trigger).toHaveFocus();
+    });
+
+    it("isn't offered to non-hosts", async () => {
+      stubGroup(
+        groupPayload({
+          events: [
+            buildEventGroupEvent({
+              id: "event-1",
+              lobbies_count: 0,
+              lobbies: [],
+              unplaced: [],
+              registrations: [buildEventRegistration({ user_id: GUEST.id, display_name: "Guest" })],
+            }),
+          ],
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<EventGroupPage />, { user: GUEST, isAuthenticated: true });
+      expect(await screen.findByRole("heading", { name: "Friday Customs" })).toBeInTheDocument();
+
+      await openRegistrationMenu(user, "Guest");
+      expect(screen.queryByRole("menuitem", { name: "Ban Player" })).not.toBeInTheDocument();
+    });
   });
 });

@@ -1020,6 +1020,133 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /events/{groupId}/bans/{userId}/impact:
+    get:
+      tags: [events]
+      summary: Preview banning a player
+      operationId: getBanImpact
+      description: >-
+        Host-only. Lists the host's upcoming event series (games whose start time is still in the
+        future, in any of the host's series) that banning the player would remove them from. For
+        each series it reports whether its teams would be deleted (the player is on a team and no
+        game in the series has started) or whether the ban is blocked (the player is on a team in an
+        upcoming game of a series that has already started; swap them with a substitute first).
+        Games that have already started are never changed. Writes nothing.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: UUID of the event group the host is acting from
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          description: UUID of the player to ban
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ban preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BanImpact"
+        "400":
+          description: Invalid `groupId` or `userId`, or the host tried to ban themselves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+        "403":
+          description: Only the event host can ban players
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Event group or player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to preview ban
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /events/{groupId}/bans:
+    post:
+      tags: [events]
+      summary: Ban a player from all of the host's events
+      operationId: banPlayer
+      description: >-
+        Host-only. Records a ban (keyed by the player's Discord account, so it survives account
+        re-creation) that stops the player registering for any event the host runs, and removes the
+        player from the host's upcoming games: their registrations are deleted, sub placements are
+        removed and the lobby recalculated, and series where they were on a team (with no game
+        started yet) have all of their teams deleted. Games that have already started are left
+        unchanged. Banning an already-banned player succeeds without creating a duplicate.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: UUID of the event group the host is acting from
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BanPlayerRequest"
+      responses:
+        "204":
+          description: Player banned
+        "400":
+          description: Invalid `groupId`, invalid JSON or `user_id`, or the host tried to ban themselves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+        "403":
+          description: Only the event host can ban players
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Event group or player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: The player is on a team in an upcoming game of a series that has already started; swap them with a substitute before banning. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to ban player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # ---------------------------------------------------------------------------
   # Registrations (protected — requires Bearer JWT)
   # ---------------------------------------------------------------------------
@@ -1057,6 +1184,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Missing or invalid JWT
+        "403":
+          description: The event host has banned the current user ("You can't register for this host's events"), or the event is locked to Discord servers the user isn't in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Event group not found
           content:
@@ -1103,6 +1236,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Missing or invalid JWT
+        "403":
+          description: The event host has banned the current user ("You can't register for this host's events"), or the event is locked to Discord servers the user isn't in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Event not found
           content:
@@ -2492,6 +2631,52 @@ components:
             still unfair afterward. False when those swaps did not run, or when every lobby
             ended fair (including after leftover rank-window repair).
 
+    BanPlayerRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          description: UUID of the player to ban
+    BanImpactGroup:
+      type: object
+      required: [group_id, name, is_current_group, registration_count, teams_will_be_deleted, blocked_by_team, blocking_game_numbers]
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Series name; empty when the series is unnamed
+        is_current_group:
+          type: boolean
+          description: True for the series the host is acting from
+        registration_count:
+          type: integer
+          description: Number of the player's upcoming registrations in this series that will be removed
+        teams_will_be_deleted:
+          type: boolean
+          description: The player is on a team and no game in the series has started, so all of the series' teams will be deleted
+        blocked_by_team:
+          type: boolean
+          description: The player is on a team in an upcoming game of a series that has already started; the ban is blocked
+        blocking_game_numbers:
+          type: array
+          items:
+            type: integer
+          description: 1-based game numbers within the series where the player blocks the ban
+    BanImpact:
+      type: object
+      required: [groups, blocked]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/BanImpactGroup"
+        blocked:
+          type: boolean
+          description: True when any series has `blocked_by_team`
     HealthResponse:
       type: object
       required: [status, message, timestamp]

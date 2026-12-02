@@ -259,4 +259,23 @@ describe("TeamsPanel", () => {
     expect(screen.getAllByText("Absent")).toHaveLength(2);
     expect(await axe(container)).toHaveNoViolations();
   });
+  it("passes onBanPlayer through to team, substitute and unplaced cards for the host", async () => {
+    const onBanPlayer = vi.fn();
+    const teamPlayer = buildLobbyPlayer({ user_id: "team-1", display_name: "Teamer" });
+    const sub = buildLobbyPlayer({ user_id: "sub-1", display_name: "Subby" });
+    const unplaced = buildEventRegistration({ user_id: "loose-1", display_name: "Loose" });
+    const lobby = buildEventLobby({ teams: [buildEventTeam({ players: [teamPlayer] })], subs: [sub] });
+    const event = buildEventGroupEvent({ lobbies: [lobby], unplaced: [unplaced] });
+    const user = userEvent.setup();
+    render(<TeamsPanel {...baseProps({ event, isHostView: true, currentUserId: "host", onBanPlayer })} />);
+
+    const triggers = screen.getAllByRole("button", { name: "Registration actions" });
+    expect(triggers).toHaveLength(3);
+    for (const trigger of triggers) {
+      await user.click(trigger);
+      await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+    }
+
+    expect(onBanPlayer.mock.calls.map(([registration]) => registration.user_id)).toEqual(["team-1", "sub-1", "loose-1"]);
+  });
 });

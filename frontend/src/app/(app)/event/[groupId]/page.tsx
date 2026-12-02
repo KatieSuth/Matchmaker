@@ -22,6 +22,7 @@ import {
 import { EventPanel } from "./_components/EventPanel";
 import { TeamsPanel } from "./_components/TeamsPanel";
 import { CalendarInviteSheet } from "./_components/sheets/CalendarInviteSheet";
+import { BanPlayerSheet } from "./_components/sheets/BanPlayerSheet";
 import { DeleteRegistrationSheet } from "./_components/sheets/DeleteRegistrationSheet";
 import { DeleteTeamsWarningSheet } from "./_components/sheets/DeleteTeamsWarningSheet";
 import { EditEventSheet } from "./_components/sheets/EditEventSheet";
@@ -31,6 +32,7 @@ import { MoveToSubsSheet } from "./_components/sheets/MoveToSubsSheet";
 import { RegistrationDetailsSheet } from "./_components/sheets/RegistrationDetailsSheet";
 import { SubCapacitySheet } from "./_components/sheets/SubCapacitySheet";
 import { SwapPlayerSheet } from "./_components/sheets/SwapPlayerSheet";
+import { useBanPlayer } from "./_hooks/useBanPlayer";
 import { useDeleteRegistration } from "./_hooks/useDeleteRegistration";
 import { useEventGroupData } from "./_hooks/useEventGroupData";
 import { useHostRosterActions } from "./_hooks/useHostRosterActions";
@@ -133,6 +135,7 @@ export default function EventGroupPage() {
     openDeleteAllForCurrentUserConfirmation: deleteRegistration.openDeleteAllForCurrentUserConfirmation,
   });
   const hostActions = useHostRosterActions(group, loadGroup, setWorking, setPageError);
+  const banPlayer = useBanPlayer(group, loadGroup, setWorking);
   const joinLobby = useJoinLobbySheet(group, user, isHost, loadGroup, setWorking, setToast);
 
   const { status: shareStatus, copy: copyShareLink } = useCopyStatus();
@@ -390,6 +393,7 @@ export default function EventGroupPage() {
                       onDeleteAllFromUser={(registration, gameNumber) =>
                         deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                       }
+                      onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
                       onSwapPlayer={isHost ? hostActions.openSwapSheet : undefined}
                       onMoveToUnplaced={isHost ? hostActions.handleMoveToUnplaced : undefined}
                       onMoveToSubs={isHost ? hostActions.handleMoveToSubs : undefined}
@@ -414,6 +418,7 @@ export default function EventGroupPage() {
                       onDeleteAllFromUser={(registration, gameNumber) =>
                         deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                       }
+                      onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
                     />
                   )}
                   <div className="flex justify-end">
@@ -460,6 +465,7 @@ export default function EventGroupPage() {
                 onDeleteAllFromUser={(registration, gameNumber) =>
                   deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                 }
+                onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
                 onSwapPlayer={isHost ? hostActions.openSwapSheet : undefined}
                 onMoveToUnplaced={isHost ? hostActions.handleMoveToUnplaced : undefined}
                 onMoveToSubs={isHost ? hostActions.handleMoveToSubs : undefined}
@@ -484,6 +490,7 @@ export default function EventGroupPage() {
                 onDeleteAllFromUser={(registration, gameNumber) =>
                   deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                 }
+                onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
               />
             )}
             <div className="flex justify-end">
@@ -552,6 +559,18 @@ export default function EventGroupPage() {
         deletingSelf={deleteRegistration.deletingSelf}
         working={working}
         onConfirm={() => void deleteRegistration.handleDeleteRegistration()}
+      />
+
+      <BanPlayerSheet
+        isOpen={banPlayer.banSheetOpen}
+        onClose={banPlayer.closeBanSheet}
+        pendingBan={banPlayer.pendingBan}
+        impact={banPlayer.impact}
+        impactLoading={banPlayer.impactLoading}
+        impactError={banPlayer.impactError}
+        confirmError={banPlayer.confirmError}
+        working={working}
+        onConfirm={() => void banPlayer.confirmBan()}
       />
 
       <LobbyHostConfirmSheet

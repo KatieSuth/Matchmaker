@@ -84,6 +84,15 @@ type GameRank struct {
 	UpdatedAt time.Time
 }
 
+type HostBan struct {
+	ID              uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	HostID          uuid.UUID
+	BannedUserID    *uuid.UUID
+	BannedDiscordID string
+}
+
 type Lobby struct {
 	ID                     uuid.UUID
 	EventID                *uuid.UUID

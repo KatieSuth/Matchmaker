@@ -702,6 +702,9 @@ func (s *PostgresStore) DeleteTeamsForGroup(ctx context.Context, groupID, ownerI
 	})
 }
 
+// UpsertRegistrationForEvent creates or updates userID's registration for one game. It rejects
+// users banned by the event's host (ErrBannedByHost), closed registration, and incomplete game
+// profiles.
 func (s *PostgresStore) UpsertRegistrationForEvent(ctx context.Context, eventID, userID uuid.UUID, canSubstitute, canLobbyHost bool, duoRequest *string) error {
 	eventRow, err := s.q.GetEventWithGroupById(ctx, eventID)
 	if err != nil {
@@ -709,6 +712,10 @@ func (s *PostgresStore) UpsertRegistrationForEvent(ctx context.Context, eventID,
 			return ErrEventNotFound
 		}
 		return fmt.Errorf("get event with group: %w", err)
+	}
+	// Checked before registration-open so a banned user gets the ban reason, not "closed".
+	if err := requireNotBannedByHost(ctx, s.q, eventRow.OwnerID, userID); err != nil {
+		return err
 	}
 	if !eventRow.RegistrationOpen {
 		return ErrRegistrationClosed
@@ -751,6 +758,9 @@ func (s *PostgresStore) UpsertRegistrationForEvent(ctx context.Context, eventID,
 	return nil
 }
 
+// UpsertRegistrationsForGroup atomically sets userID's registrations across a series to the given
+// games. It rejects users banned by the series' host (ErrBannedByHost), closed registration,
+// incomplete game profiles, and events outside the series.
 func (s *PostgresStore) UpsertRegistrationsForGroup(ctx context.Context, groupID, userID uuid.UUID, registrations []RegistrationUpsertItem, duoRequest *string) error {
 	if len(registrations) == 0 {
 		return ErrInvalidRegistration
@@ -768,6 +778,9 @@ func (s *PostgresStore) UpsertRegistrationsForGroup(ctx context.Context, groupID
 				return ErrEventGroupNotFound
 			}
 			return fmt.Errorf("get event group: %w", err)
+		}
+		if err := requireNotBannedByHost(ctx, txStore.q, groupRow.OwnerID, userID); err != nil {
+			return err
 		}
 		if !groupRow.RegistrationOpen {
 			return ErrRegistrationClosed
