@@ -12,6 +12,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteHostBan = `-- name: DeleteHostBan :one
+DELETE FROM host_bans
+WHERE id = $1 AND host_id = $2
+RETURNING banned_user_id
+`
+
+type DeleteHostBanParams struct {
+	ID     uuid.UUID
+	HostID uuid.UUID
+}
+
+// Removes one of the host's bans; returns no row when the ban doesn't exist or belongs to another host.
+func (q *Queries) DeleteHostBan(ctx context.Context, arg DeleteHostBanParams) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, deleteHostBan, arg.ID, arg.HostID)
+	var banned_user_id *uuid.UUID
+	err := row.Scan(&banned_user_id)
+	return banned_user_id, err
+}
+
 const isUserBannedByHost = `-- name: IsUserBannedByHost :one
 SELECT EXISTS (
     SELECT 1
@@ -32,6 +51,77 @@ func (q *Queries) IsUserBannedByHost(ctx context.Context, arg IsUserBannedByHost
 	var banned bool
 	err := row.Scan(&banned)
 	return banned, err
+}
+
+const listHostBans = `-- name: ListHostBans :many
+SELECT HB.id,
+       HB.created_at,
+       HB.banned_discord_id,
+       U.id AS user_id,
+       U.discord_name,
+       U.display_name,
+       U.image_url
+FROM host_bans AS HB
+LEFT JOIN users AS U ON U.discord_id = HB.banned_discord_id
+WHERE HB.host_id = $1
+  AND (NOT $2::BOOL OR (HB.created_at, HB.id) < ($3::TIMESTAMPTZ, $4::UUID))
+ORDER BY HB.created_at DESC, HB.id DESC
+LIMIT $5::INT
+`
+
+type ListHostBansParams struct {
+	HostID     uuid.UUID
+	HasCursor  bool
+	CursorTime time.Time
+	CursorID   uuid.UUID
+	LimitCount int32
+}
+
+type ListHostBansRow struct {
+	ID              uuid.UUID
+	CreatedAt       time.Time
+	BannedDiscordID string
+	UserID          *uuid.UUID
+	DiscordName     *string
+	DisplayName     *string
+	ImageUrl        *string
+}
+
+// The host's bans, newest first, keyset-paginated on (created_at, id). The player is joined on the
+// durable Discord ID so a banned account that was deleted and re-created still shows its current
+// profile; the profile columns are null when no account with that Discord ID exists any more.
+func (q *Queries) ListHostBans(ctx context.Context, arg ListHostBansParams) ([]ListHostBansRow, error) {
+	rows, err := q.db.Query(ctx, listHostBans,
+		arg.HostID,
+		arg.HasCursor,
+		arg.CursorTime,
+		arg.CursorID,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHostBansRow
+	for rows.Next() {
+		var i ListHostBansRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.BannedDiscordID,
+			&i.UserID,
+			&i.DiscordName,
+			&i.DisplayName,
+			&i.ImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listHostUpcomingRegistrationsForUser = `-- name: ListHostUpcomingRegistrationsForUser :many

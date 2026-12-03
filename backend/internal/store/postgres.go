@@ -87,6 +87,11 @@ type Store interface {
 	//host bans
 	GetBanImpact(ctx context.Context, groupID, hostID, targetUserID uuid.UUID) (model.BanImpact, error)
 	BanUserFromHostEvents(ctx context.Context, groupID, hostID, targetUserID uuid.UUID, settings matchmaking.Settings) error
+	GetBanImpactByDiscordName(ctx context.Context, hostID uuid.UUID, discordName string) (model.BanImpact, error)
+	BanUserByDiscordName(ctx context.Context, hostID uuid.UUID, discordName string, settings matchmaking.Settings) (uuid.UUID, error)
+	ListHostBans(ctx context.Context, hostID uuid.UUID, cursor string) ([]model.HostBan, bool, string, error)
+	DeleteHostBan(ctx context.Context, hostID, banID uuid.UUID) error
+	IsUserBannedByHost(ctx context.Context, hostID, userID uuid.UUID) (bool, error)
 }
 
 // NewPostgresStore wires a connection pool. Callers are responsible for pool lifecycle.

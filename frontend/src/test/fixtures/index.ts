@@ -18,6 +18,8 @@ import {
   Game,
   GameMode,
   GameRank,
+  HostBan,
+  HostBansPage,
   LobbyPlayer,
   User,
   UserGame,
@@ -284,6 +286,31 @@ export function buildBanImpact(overrides: Partial<BanImpact> = {}): BanImpact {
   return {
     groups,
     blocked: groups.some((group) => group.blocked_by_team),
+    ...overrides,
+  };
+}
+
+/** One entry in the current user's ban list, for a player who still has an account. */
+export function buildHostBan(overrides: Partial<HostBan> = {}): HostBan {
+  const id = nextId("ban");
+  return {
+    id,
+    created_at: "2026-11-01T12:00:00Z",
+    discord_id: `discord-${id}`,
+    user_id: nextId("user"),
+    discord_name: "banned_player",
+    display_name: "Banned Player",
+    image_url: null,
+    ...overrides,
+  };
+}
+
+/** One page of the ban list; defaults to a single, final page. */
+export function buildHostBansPage(overrides: Partial<HostBansPage> = {}): HostBansPage {
+  return {
+    bans: [buildHostBan()],
+    has_more: false,
+    next_cursor: "",
     ...overrides,
   };
 }

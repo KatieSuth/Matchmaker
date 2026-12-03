@@ -101,6 +101,56 @@ describe("useEventGroupData", () => {
     expect(result.current.group).toBeNull();
   });
 
+  it("sets a details-free access denial when the host has banned the viewer", async () => {
+    server.use(
+      http.get(`${TEST_API_URL}/events/:groupId/access`, () =>
+        HttpResponse.json(
+          { status: "error", message: "You don't have access to this event.", details: { code: "event_access_denied" } },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    const { result } = renderHook(() => useEventGroupData("group-1", viewer, false, true));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.accessDenial).toEqual({ code: "event_access_denied" });
+    expect(result.current.group).toBeNull();
+    expect(result.current.pageError).toBeNull();
+  });
+
+  it("sets the ban denial when the group load itself is refused after the access check passed", async () => {
+    server.use(
+      http.get(`${TEST_API_URL}/events/:groupId/access`, () => new HttpResponse(null, { status: 204 })),
+      http.get(`${TEST_API_URL}/events/:groupId`, () =>
+        HttpResponse.json(
+          { status: "error", message: "You don't have access to this event.", details: { code: "event_access_denied" } },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    const { result } = renderHook(() => useEventGroupData("group-1", viewer, false, true));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.accessDenial).toEqual({ code: "event_access_denied" });
+    expect(result.current.group).toBeNull();
+  });
+
+  it("treats a 403 without a recognised access code as a generic load error", async () => {
+    server.use(
+      http.get(`${TEST_API_URL}/events/:groupId/access`, () =>
+        HttpResponse.json({ status: "error", message: "nope", details: { code: "something_else" } }, { status: 403 }),
+      ),
+    );
+
+    const { result } = renderHook(() => useEventGroupData("group-1", viewer, false, true));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.accessDenial).toBeNull();
+    expect(result.current.pageError).toBe("Could not load this event group.");
+  });
+
   it("sets a generic page error when the access check fails for another reason", async () => {
     server.use(http.get(`${TEST_API_URL}/events/:groupId/access`, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
 

@@ -5,6 +5,7 @@
 // ./_hooks, ./_components, and ./_lib; this file is orchestration only.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { BanPlayerSheet } from "@/app/_components/BanPlayerSheet";
 import { LobbyHostAssignmentBanner } from "@/app/_components/LobbyHostAssignmentBanner";
 import { useAuth } from "@/app/_context/AuthContext";
 import { useCopyStatus } from "@/app/_hooks/useCopyStatus";
@@ -22,7 +23,6 @@ import {
 import { EventPanel } from "./_components/EventPanel";
 import { TeamsPanel } from "./_components/TeamsPanel";
 import { CalendarInviteSheet } from "./_components/sheets/CalendarInviteSheet";
-import { BanPlayerSheet } from "./_components/sheets/BanPlayerSheet";
 import { DeleteRegistrationSheet } from "./_components/sheets/DeleteRegistrationSheet";
 import { DeleteTeamsWarningSheet } from "./_components/sheets/DeleteTeamsWarningSheet";
 import { EditEventSheet } from "./_components/sheets/EditEventSheet";
@@ -214,8 +214,22 @@ export default function EventGroupPage() {
     return (
       <div className="flex-1 flex items-center justify-center">
         <p className="text-sm text-[var(--color-text-muted)]">
-          {accessChecking ? "Checking Discord server membership..." : "Loading event group..."}
+          {accessChecking ? "Checking event access..." : "Loading event group..."}
         </p>
+      </div>
+    );
+  }
+
+  // A host ban gets a deliberately generic card: no event title, host or server names.
+  if (accessDenial?.code === "event_access_denied") {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
+        <div className="card w-full max-w-lg rounded-xl p-6 flex flex-col gap-3">
+          <h1 className="text-lg font-semibold text-[var(--color-text)]">No access</h1>
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
+            You don&apos;t have access to this event.
+          </p>
+        </div>
       </div>
     );
   }
@@ -564,7 +578,7 @@ export default function EventGroupPage() {
       <BanPlayerSheet
         isOpen={banPlayer.banSheetOpen}
         onClose={banPlayer.closeBanSheet}
-        pendingBan={banPlayer.pendingBan}
+        playerName={banPlayer.pendingBan?.userName ?? null}
         impact={banPlayer.impact}
         impactLoading={banPlayer.impactLoading}
         impactError={banPlayer.impactError}

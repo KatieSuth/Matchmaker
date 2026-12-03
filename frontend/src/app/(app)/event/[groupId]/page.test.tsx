@@ -28,6 +28,20 @@ const HOST = buildUser({ id: "host-1", display_name: "Hosty" });
 const GUEST = buildUser({ id: "guest-1", display_name: "Guest" });
 const GROUP_ID = "group-1";
 
+// Freeze "now" (Date only; setTimeout etc. stay real for user-event, waitFor and MSW) at a moment
+// when the hard-coded start times below are still upcoming, so the form's "cannot be in the past"
+// check doesn't start failing once those dates pass in real time.
+const FIXED_NOW = new Date("2026-11-15T12:00:00Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXED_NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 function groupPayload(overrides: Parameters<typeof buildEventGroupDetail>[0] = {}) {
   return buildEventGroupDetail({
     id: GROUP_ID,
@@ -433,6 +447,24 @@ describe("EventGroupPage", () => {
     expect(await screen.findByRole("heading", { name: "This event is locked" })).toBeInTheDocument();
     expect(screen.getByText(/Friday Customs is locked to Server A/)).toBeInTheDocument();
     expect(screen.getByText(/You need to be a member of that Discord server/)).toBeInTheDocument();
+  });
+
+  it("tells a viewer the host banned only that they don't have access", async () => {
+    server.use(
+      http.get(`${TEST_API_URL}/events/${GROUP_ID}/access`, () =>
+        HttpResponse.json(
+          { status: "error", message: "You don't have access to this event.", details: { code: "event_access_denied" } },
+          { status: 403 },
+        ),
+      ),
+    );
+    renderWithProviders(<EventGroupPage />, { user: GUEST, isAuthenticated: true });
+
+    expect(await screen.findByRole("heading", { name: "No access" })).toBeInTheDocument();
+    expect(screen.getByText("You don't have access to this event.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "This event is locked" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Discord/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("explains a Discord lock with multiple required servers", async () => {

@@ -430,6 +430,10 @@ func main() {
 			users.DELETE("/me/games/:gameId", h.DeleteUsersMeGameHandler)
 			users.GET("/me/events", h.UsersMeEventsHandler)
 			users.GET("/me/discord/guilds", h.ListMyDiscordGuildsHandler)
+			users.GET("/me/bans", h.ListMyBansHandler)
+			users.GET("/me/bans/impact", h.GetMyBanImpactHandler)
+			users.POST("/me/bans", h.BanByDiscordNameHandler)
+			users.DELETE("/me/bans/:banId", h.UnbanHandler)
 		}
 
 		games := protected.Group("/games")

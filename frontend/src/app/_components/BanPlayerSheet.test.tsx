@@ -6,13 +6,12 @@ import { render, screen, userEvent } from "@/test/render";
 import { BanImpact } from "@/app/_types/types";
 import { BanPlayerSheet } from "./BanPlayerSheet";
 
-const pendingBan = { userId: "target-1", userName: "Ash" };
 
 function renderSheet(overrides: Partial<Parameters<typeof BanPlayerSheet>[0]> = {}) {
   const props = {
     isOpen: true,
     onClose: vi.fn(),
-    pendingBan,
+    playerName: "Ash" as string | null,
     impact: buildBanImpact() as BanImpact | null,
     impactLoading: false,
     impactError: null as string | null,
@@ -42,9 +41,10 @@ describe("BanPlayerSheet", () => {
     expect(banButton()).toBeDisabled();
   });
 
-  it("shows the preview error as an alert and keeps the ban disabled", () => {
+  it("shows the preview error as an alert, drops the ban explanation and keeps the ban disabled", () => {
     renderSheet({ impact: null, impactError: "Player not found" });
     expect(screen.getByRole("alert")).toHaveTextContent("Player not found");
+    expect(screen.queryByText(/will be removed from your upcoming events/)).not.toBeInTheDocument();
     expect(banButton()).toBeDisabled();
   });
 
@@ -170,7 +170,7 @@ describe("BanPlayerSheet", () => {
   });
 
   it("falls back to a neutral name when no player is pending", () => {
-    renderSheet({ pendingBan: null, impact: null });
+    renderSheet({ playerName: null, impact: null });
     expect(screen.getByRole("dialog", { name: "Ban This player" })).toBeInTheDocument();
   });
 

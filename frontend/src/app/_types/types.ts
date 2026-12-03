@@ -224,6 +224,27 @@ export interface BanImpact {
   blocked: boolean;
 }
 
+/**
+ * A player the current user has banned from their events. The ban is keyed on `discord_id`; the
+ * profile fields are null when no account with that Discord ID exists any more.
+ */
+export interface HostBan {
+  id: string;
+  created_at: string;
+  discord_id: string;
+  user_id: string | null;
+  discord_name: string | null;
+  display_name: string | null;
+  /** Discord avatar hash. */
+  image_url: string | null;
+}
+
+export interface HostBansPage {
+  bans: HostBan[];
+  has_more: boolean;
+  next_cursor: string;
+}
+
 export interface CompleteAuthResponse {
   access_token: string;
 }

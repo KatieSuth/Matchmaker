@@ -77,6 +77,11 @@ type MockStore struct {
 	// host bans
 	GetBanImpactFn          func(ctx context.Context, groupID, hostID, targetUserID uuid.UUID) (model.BanImpact, error)
 	BanUserFromHostEventsFn func(ctx context.Context, groupID, hostID, targetUserID uuid.UUID, settings matchmaking.Settings) error
+	GetBanImpactByDiscordNameFn func(ctx context.Context, hostID uuid.UUID, discordName string) (model.BanImpact, error)
+	BanUserByDiscordNameFn      func(ctx context.Context, hostID uuid.UUID, discordName string, settings matchmaking.Settings) (uuid.UUID, error)
+	ListHostBansFn              func(ctx context.Context, hostID uuid.UUID, cursor string) ([]model.HostBan, bool, string, error)
+	DeleteHostBanFn             func(ctx context.Context, hostID, banID uuid.UUID) error
+	IsUserBannedByHostFn        func(ctx context.Context, hostID, userID uuid.UUID) (bool, error)
 }
 
 func (m *MockStore) WithTx(ctx context.Context, fn func(Store) error) error {
@@ -286,4 +291,28 @@ func (m *MockStore) GetBanImpact(ctx context.Context, groupID, hostID, targetUse
 
 func (m *MockStore) BanUserFromHostEvents(ctx context.Context, groupID, hostID, targetUserID uuid.UUID, settings matchmaking.Settings) error {
 	return m.BanUserFromHostEventsFn(ctx, groupID, hostID, targetUserID, settings)
+}
+
+func (m *MockStore) GetBanImpactByDiscordName(ctx context.Context, hostID uuid.UUID, discordName string) (model.BanImpact, error) {
+	return m.GetBanImpactByDiscordNameFn(ctx, hostID, discordName)
+}
+
+func (m *MockStore) BanUserByDiscordName(ctx context.Context, hostID uuid.UUID, discordName string, settings matchmaking.Settings) (uuid.UUID, error) {
+	return m.BanUserByDiscordNameFn(ctx, hostID, discordName, settings)
+}
+
+func (m *MockStore) ListHostBans(ctx context.Context, hostID uuid.UUID, cursor string) ([]model.HostBan, bool, string, error) {
+	return m.ListHostBansFn(ctx, hostID, cursor)
+}
+
+func (m *MockStore) DeleteHostBan(ctx context.Context, hostID, banID uuid.UUID) error {
+	return m.DeleteHostBanFn(ctx, hostID, banID)
+}
+
+// IsUserBannedByHost defaults to "not banned" so event-access tests that don't care about bans pass.
+func (m *MockStore) IsUserBannedByHost(ctx context.Context, hostID, userID uuid.UUID) (bool, error) {
+	if m.IsUserBannedByHostFn == nil {
+		return false, nil
+	}
+	return m.IsUserBannedByHostFn(ctx, hostID, userID)
 }

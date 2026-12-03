@@ -44,3 +44,27 @@ LEFT JOIN players AS P ON P.event_id = GG.id AND P.user_id = R.user_id
 WHERE GG.start_time > NOW()
 ORDER BY GG.start_time ASC, GG.id ASC;
 
+
+-- name: ListHostBans :many
+-- The host's bans, newest first, keyset-paginated on (created_at, id). The player is joined on the
+-- durable Discord ID so a banned account that was deleted and re-created still shows its current
+-- profile; the profile columns are null when no account with that Discord ID exists any more.
+SELECT HB.id,
+       HB.created_at,
+       HB.banned_discord_id,
+       U.id AS user_id,
+       U.discord_name,
+       U.display_name,
+       U.image_url
+FROM host_bans AS HB
+LEFT JOIN users AS U ON U.discord_id = HB.banned_discord_id
+WHERE HB.host_id = sqlc.arg(host_id)
+  AND (NOT sqlc.arg(has_cursor)::BOOL OR (HB.created_at, HB.id) < (sqlc.arg(cursor_time)::TIMESTAMPTZ, sqlc.arg(cursor_id)::UUID))
+ORDER BY HB.created_at DESC, HB.id DESC
+LIMIT sqlc.arg(limit_count)::INT;
+
+-- name: DeleteHostBan :one
+-- Removes one of the host's bans; returns no row when the ban doesn't exist or belongs to another host.
+DELETE FROM host_bans
+WHERE id = sqlc.arg(id) AND host_id = sqlc.arg(host_id)
+RETURNING banned_user_id;

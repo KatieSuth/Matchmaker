@@ -1,6 +1,8 @@
 package model
 
 import (
+	"time"
+
 	"github.com/KatieSuth/MatchmakerAPI/internal/db"
 	"github.com/google/uuid"
 )
@@ -59,4 +61,39 @@ func BuildBanImpact(rows []db.ListHostUpcomingRegistrationsForUserRow, currentGr
 		group.TeamsWillBeDeleted = true
 	}
 	return impact
+}
+
+// HostBan is one entry in a host's ban list. DiscordID is the durable ban key; the profile fields
+// (UserID, DiscordName, DisplayName, ImageUrl) are nil when no account with that Discord ID exists.
+type HostBan struct {
+	ID          uuid.UUID  `json:"id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	DiscordID   string     `json:"discord_id"`
+	UserID      *uuid.UUID `json:"user_id"`
+	DiscordName *string    `json:"discord_name"`
+	DisplayName *string    `json:"display_name"`
+	ImageUrl    *string    `json:"image_url"`
+}
+
+// MapDbListHostBansRowToHostBan maps a ban-list row to the API model; nullable profile columns
+// pass through as nil pointers.
+func MapDbListHostBansRowToHostBan(row db.ListHostBansRow) HostBan {
+	return HostBan{
+		ID:          row.ID,
+		CreatedAt:   row.CreatedAt,
+		DiscordID:   row.BannedDiscordID,
+		UserID:      row.UserID,
+		DiscordName: row.DiscordName,
+		DisplayName: row.DisplayName,
+		ImageUrl:    row.ImageUrl,
+	}
+}
+
+// MapDbListHostBansRowsToHostBans maps ban-list rows, returning an empty (non-nil) slice for nil input.
+func MapDbListHostBansRowsToHostBans(rows []db.ListHostBansRow) []HostBan {
+	bans := make([]HostBan, 0, len(rows))
+	for _, row := range rows {
+		bans = append(bans, MapDbListHostBansRowToHostBan(row))
+	}
+	return bans
 }

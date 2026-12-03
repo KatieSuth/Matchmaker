@@ -479,6 +479,184 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /users/me/bans:
+    get:
+      tags: [users]
+      summary: List players the current user has banned
+      operationId: listMyBans
+      description: >-
+        Returns the players barred from registering for the authenticated user's events, newest
+        first, with keyset pagination (20 per page). Each ban is keyed by the player's Discord
+        account; the profile fields come from the account that currently has that Discord ID and
+        are null when no such account exists (for example after the player deleted their account).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque `next_cursor` from a previous page
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of bans
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostBansResponse"
+        "400":
+          description: Invalid cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+        "500":
+          description: Failed to load banned players
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags: [users]
+      summary: Ban a player by Discord username
+      operationId: banByDiscordName
+      description: >-
+        Bans the player whose Discord username matches `discord_name` exactly (case-sensitive;
+        surrounding whitespace is ignored) from all of the authenticated user's events. Applies the
+        same checks and effects as `POST /events/{groupId}/bans`, without needing an event: the
+        player is removed from the user's upcoming games, series where they were on a team (with no
+        game started) have their teams deleted, and games that already started are left unchanged.
+        Banning an already-banned player succeeds without creating a duplicate.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BanByDiscordNameRequest"
+      responses:
+        "204":
+          description: Player banned
+        "400":
+          description: Invalid JSON, missing or blank `discord_name`, or the user tried to ban themselves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+        "404":
+          description: No player found with that exact Discord username
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: The player is on a team in an upcoming game of a series that has already started; swap them with a substitute before banning. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to ban player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/bans/{banId}:
+    delete:
+      tags: [users]
+      summary: Unban a player
+      operationId: unbanPlayer
+      description: >-
+        Lifts one of the authenticated user's bans so the player can register for their events
+        again. Players are not re-added to events the ban removed them from. A ban that belongs to
+        another user is reported as not found.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: banId
+          in: path
+          required: true
+          description: "`id` of the ban from `GET /users/me/bans`"
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Ban lifted
+        "400":
+          description: Invalid `banId`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+        "404":
+          description: Ban not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to unban player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/bans/impact:
+    get:
+      tags: [users]
+      summary: Preview banning a player by Discord username
+      operationId: getMyBanImpact
+      description: >-
+        Previews `POST /users/me/bans` for the player whose Discord username matches `discord_name`
+        exactly, using the same rules as `GET /events/{groupId}/bans/{userId}/impact`. No series is
+        marked `is_current_group`. Writes nothing.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: discord_name
+          in: query
+          required: true
+          description: Exact Discord username of the player to ban (case-sensitive; surrounding whitespace is ignored)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ban preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BanImpact"
+        "400":
+          description: Missing or blank `discord_name`, or the user tried to ban themselves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+        "404":
+          description: No player found with that exact Discord username
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to preview ban
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # ---------------------------------------------------------------------------
   # Games (protected — requires Bearer JWT)
   # ---------------------------------------------------------------------------
@@ -675,12 +853,16 @@ paths:
   /events/{groupId}/access:
     get:
       tags: [events]
-      summary: Check Discord lock access for an event group
+      summary: Check whether the viewer may open an event group
       operationId: getEventGroupAccess
       description: >
-        Event page gate. Returns 200 if the viewer may open the group (host, unrestricted,
-        or member of at least one selected Discord server). Otherwise 403 with `details.code`
-        `discord_guild_restricted`.
+        Event page gate. Returns 200 if the viewer may open the group (host, or not banned by
+        the host and either unrestricted or a member of at least one selected Discord server).
+        A viewer the host has banned gets 403 with `details.code` `event_access_denied` and no
+        other details, checked before the Discord lock so the event title and server names are
+        not revealed. Otherwise a Discord lock failure is 403 with `details.code`
+        `discord_guild_restricted`. The same check guards the event detail, registration and
+        lobby endpoints.
       security:
         - bearerAuth: []
       parameters:
@@ -712,7 +894,10 @@ paths:
         "401":
           description: Missing or invalid JWT
         "403":
-          description: Event is locked to Discord servers the viewer is not in
+          description: >
+            The host has banned the viewer (`event_access_denied`, message "You don't have access
+            to this event."), or the event is locked to Discord servers the viewer is not in
+            (`discord_guild_restricted`)
           content:
             application/json:
               schema:
@@ -735,7 +920,7 @@ paths:
       tags: [events]
       summary: Get event group detail
       operationId: getEventGroup
-      description: Returns detailed event group data, including nested events and registrations. Discord-locked groups return 403 unless the viewer is the host or a member of at least one selected server.
+      description: Returns detailed event group data, including nested events and registrations. Returns 403 (`event_access_denied`) when the host has banned the viewer; otherwise Discord-locked groups return 403 unless the viewer is the host or a member of at least one selected server.
       security:
         - bearerAuth: []
       parameters:
@@ -762,7 +947,7 @@ paths:
         "401":
           description: Missing or invalid JWT
         "403":
-          description: Event is locked to Discord servers the viewer is not in
+          description: The host has banned the viewer (`event_access_denied`), or the event is locked to Discord servers the viewer is not in (`discord_guild_restricted`)
           content:
             application/json:
               schema:
@@ -1185,7 +1370,7 @@ paths:
         "401":
           description: Missing or invalid JWT
         "403":
-          description: The event host has banned the current user ("You can't register for this host's events"), or the event is locked to Discord servers the user isn't in
+          description: The event host has banned the current user (`details.code` `event_access_denied`, message "You don't have access to this event."), or the event is locked to Discord servers the user isn't in
           content:
             application/json:
               schema:
@@ -1237,7 +1422,7 @@ paths:
         "401":
           description: Missing or invalid JWT
         "403":
-          description: The event host has banned the current user ("You can't register for this host's events"), or the event is locked to Discord servers the user isn't in
+          description: The event host has banned the current user (`details.code` `event_access_denied`, message "You don't have access to this event."), or the event is locked to Discord servers the user isn't in
           content:
             application/json:
               schema:
@@ -1762,7 +1947,8 @@ components:
           description: >
             Optional machine-readable extras. Discord lock 403s include `code`
             (`discord_guild_restricted`), `event_title`, `event_named` (true when
-            `event_title` is a host-assigned name), and `discord_guilds`.
+            `event_title` is a host-assigned name), and `discord_guilds`. A 403 because the
+            host banned the viewer includes only `code` (`event_access_denied`).
 
     DiscordGuild:
       type: object
@@ -2677,6 +2863,50 @@ components:
         blocked:
           type: boolean
           description: True when any series has `blocked_by_team`
+    BanByDiscordNameRequest:
+      type: object
+      required: [discord_name]
+      properties:
+        discord_name:
+          type: string
+          description: Exact Discord username of the player to ban (case-sensitive)
+    HostBan:
+      type: object
+      required: [id, created_at, discord_id, user_id, discord_name, display_name, image_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        discord_id:
+          type: string
+          description: Discord account ID the ban is keyed on
+        user_id:
+          type: ["string", "null"]
+          format: uuid
+          description: Account currently linked to the Discord ID; null when none exists
+        discord_name:
+          type: ["string", "null"]
+        display_name:
+          type: ["string", "null"]
+        image_url:
+          type: ["string", "null"]
+          description: Discord avatar hash
+    HostBansResponse:
+      type: object
+      required: [bans, has_more, next_cursor]
+      properties:
+        bans:
+          type: array
+          items:
+            $ref: "#/components/schemas/HostBan"
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+          description: Opaque cursor for the next page; empty when `has_more` is false
     HealthResponse:
       type: object
       required: [status, message, timestamp]

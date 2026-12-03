@@ -1,6 +1,7 @@
 "use client";
 
-// Editable profile: region, pronouns, and per-game accounts (user games). Used as /my_account.
+// Editable profile: region, pronouns, and per-game accounts (user games), plus the separately
+// saved "Data and Privacy" ban list. Used as /my_account.
 import { useState, useEffect, useMemo, useSyncExternalStore, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -21,6 +22,7 @@ import { fetchCurrentUser, fetchCurrentUserGames, updateCurrentUserPreferences, 
 import { Game, UserGame } from "@/app/_types/types";
 import { preferencesSchema, PreferencesFormValues } from "./userPreferencesForm/schema";
 import { GameCard } from "./userPreferencesForm/GameCard";
+import { DataPrivacySection } from "./userPreferencesForm/DataPrivacySection";
 import { LeaveProfileSetupSheet } from "./userPreferencesForm/LeaveProfileSetupSheet";
 import { useLeaveConfirmGuard } from "./userPreferencesForm/useLeaveConfirmGuard";
 
@@ -210,7 +212,7 @@ export default function UserPreferencesForm() {
               ? hasPendingEventRedirect
                 ? "Let's get your profile set up. Fill in the info below, click \"Save Profile\", and then you can register for the event you came here for. Don't forget to add the games you want to play!"
                 : "Let's get your profile set up. Please fill in the info below. Don't forget to add the games you want to play!"
-              : "Manage your profile, pronouns, and game accounts."}
+              : "Manage your profile, pronouns, game accounts, and banned players."}
           </p>
         </div>
 
@@ -393,6 +395,11 @@ export default function UserPreferencesForm() {
             </button>
           </div>
         </form>
+
+        {/* Outside the profile form: bans apply immediately and aren't part of "Save changes". */}
+        <div className="mt-8" style={{ animation: "var(--animate-rise-2)" }}>
+          <DataPrivacySection />
+        </div>
       </div>
 
       {leaveSheet}

@@ -31,25 +31,37 @@ export function extractApiError(err: unknown, fallback = "Something went wrong. 
 }
 
 export interface DiscordGuildRestrictionDetails {
-  code: string;
+  code: "discord_guild_restricted";
   event_title: string;
   event_named: boolean;
   discord_guilds: { id: string; name: string }[];
 }
 
-/** Reads a Discord lock 403 `details` object from an axios error, or null if this is a different failure. */
-export function extractDiscordGuildRestriction(err: unknown): DiscordGuildRestrictionDetails | null {
+/** 403 for a viewer the host has banned. Carries no event or host details by design. */
+export interface EventAccessDeniedDetails {
+  code: "event_access_denied";
+}
+
+/** Why the event page refused to open the group; `code` tells the variants apart. */
+export type EventAccessDenial = DiscordGuildRestrictionDetails | EventAccessDeniedDetails;
+
+/**
+ * Reads an event-access 403 `details` object from an axios error: a Discord lock (with event and
+ * server names) or a host ban (no details). Returns null for any other failure.
+ */
+export function extractEventAccessDenial(err: unknown): EventAccessDenial | null {
   const response = (err as {
     response?: {
       status?: number;
-      data?: { details?: DiscordGuildRestrictionDetails };
+      data?: { details?: Partial<DiscordGuildRestrictionDetails> | Partial<EventAccessDeniedDetails> };
     };
   })?.response;
   if (response?.status !== 403) return null;
   const details = response.data?.details;
-  if (!details || details.code !== "discord_guild_restricted") return null;
+  if (details?.code === "event_access_denied") return { code: "event_access_denied" };
+  if (details?.code !== "discord_guild_restricted") return null;
   return {
-    code: details.code,
+    code: "discord_guild_restricted",
     event_title: details.event_title ?? "",
     event_named: Boolean(details.event_named),
     discord_guilds: Array.isArray(details.discord_guilds) ? details.discord_guilds : [],

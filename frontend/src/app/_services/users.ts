@@ -1,5 +1,5 @@
 import api from "@/app/_lib/axios";
-import { User, UserGame } from "@/app/_types/types";
+import { BanImpact, HostBansPage, User, UserGame } from "@/app/_types/types";
 
 export interface UpdateUserPreferencesPayload {
   display_name: string | null;
@@ -50,4 +50,32 @@ export async function fetchMyDiscordGuilds(signal?: AbortSignal): Promise<{ id: 
     signal ? { signal } : undefined,
   );
   return res.data.guilds ?? [];
+}
+
+/** One page of the players the current user has banned, newest first; pass the previous next_cursor for more. */
+export async function fetchMyBans(cursor?: string, signal?: AbortSignal): Promise<HostBansPage> {
+  const res = await api.get<HostBansPage>("/users/me/bans", {
+    params: cursor ? { cursor } : undefined,
+    signal,
+  });
+  return res.data;
+}
+
+/** Previews banning the player whose Discord username is exactly discordName. */
+export async function fetchBanImpactByDiscordName(discordName: string, signal?: AbortSignal): Promise<BanImpact> {
+  const res = await api.get<BanImpact>("/users/me/bans/impact", {
+    params: { discord_name: discordName },
+    signal,
+  });
+  return res.data;
+}
+
+/** Bans the player whose Discord username is exactly discordName from all of the current user's events. */
+export async function banByDiscordName(discordName: string): Promise<void> {
+  await api.post("/users/me/bans", { discord_name: discordName });
+}
+
+/** Lifts one of the current user's bans; the player isn't re-added to events the ban removed them from. */
+export async function unbanPlayer(banId: string): Promise<void> {
+  await api.delete(`/users/me/bans/${banId}`);
 }

@@ -1,17 +1,18 @@
 "use client";
 
-// Confirmation for banning a player from all of the host's events. Shows which upcoming series the
-// player will be removed from, warns when a series' teams will be deleted, and blocks the ban when
-// the player is on a team in a series that is already underway.
+// Confirmation for banning a player from all of the host's events, shared by the event page and the
+// settings page. Shows which upcoming series the player will be removed from, warns when a series'
+// teams will be deleted, and blocks the ban when the player is on a team in a series that is
+// already underway.
 import { useId } from "react";
 import { ResponsiveSheet } from "@/app/_components/ResponsiveSheet";
 import { BanImpact, BanImpactGroup } from "@/app/_types/types";
-import { PendingBan } from "@/app/(app)/event/[groupId]/_types";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  pendingBan: PendingBan | null;
+  /** Name shown in the title and copy; null falls back to "This player". */
+  playerName: string | null;
   impact: BanImpact | null;
   impactLoading: boolean;
   impactError: string | null;
@@ -43,7 +44,7 @@ function WarningIcon() {
 export function BanPlayerSheet({
   isOpen,
   onClose,
-  pendingBan,
+  playerName,
   impact,
   impactLoading,
   impactError,
@@ -53,7 +54,7 @@ export function BanPlayerSheet({
 }: Props) {
   const teamsWarningId = useId();
   const blockedNoticeId = useId();
-  const name = pendingBan?.userName ?? "This player";
+  const name = playerName ?? "This player";
 
   const teamDeletions = impact?.groups.filter((group) => group.teams_will_be_deleted) ?? [];
   const blockers = impact?.groups.filter((group) => group.blocked_by_team) ?? [];
@@ -67,9 +68,12 @@ export function BanPlayerSheet({
   return (
     <ResponsiveSheet isOpen={isOpen} onClose={onClose} title={`Ban ${name}`}>
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-[var(--color-text-soft)]">
-          {name} will be removed from your upcoming events and won&apos;t be able to register for any events you run.
-        </p>
+        {!impactError && (
+          <p className="text-sm text-[var(--color-text-soft)]">
+            {name} will be removed from your upcoming events and won&apos;t be able to register for any events you
+            run.
+          </p>
+        )}
 
         {impactLoading && (
           <p role="status" className="text-sm text-[var(--color-text-muted)]">

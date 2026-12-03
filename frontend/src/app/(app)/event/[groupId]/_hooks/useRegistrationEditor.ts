@@ -4,11 +4,11 @@
 // request, and the participant's own game profile (in-game name + ranks) editing.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UserGameEditorValue } from "@/app/_components/forms/UserGameEditor";
-import { extractApiError, extractDiscordGuildRestriction, fetchGameRanks } from "@/app/_services/games";
+import { extractApiError, extractEventAccessDenial, fetchGameRanks } from "@/app/_services/games";
 import { upsertMyGroupRegistrations } from "@/app/_services/events";
 import { fetchCurrentUserGames, upsertCurrentUserGame } from "@/app/_services/users";
 import {
-  DiscordGuildRestrictionDetails,
+  EventAccessDenial,
 } from "@/app/_services/games";
 import { EventGroupDetail, EventRegistration, GameRank, User } from "@/app/_types/types";
 import { DEFAULT_EVENT_REGISTRATION_DRAFT, EventRegistrationDraft, RegistrationDraft } from "../_types";
@@ -36,7 +36,7 @@ export interface UseRegistrationEditorOptions {
   working: boolean;
   setWorking: (working: boolean) => void;
   loadGroup: () => Promise<void>;
-  setAccessDenial: (denial: DiscordGuildRestrictionDetails | null) => void;
+  setAccessDenial: (denial: EventAccessDenial | null) => void;
   setGroup: (group: EventGroupDetail | null) => void;
   openDeleteAllForCurrentUserConfirmation: () => void;
 }
@@ -271,7 +271,7 @@ export function useRegistrationEditor({
       setCalendarPromptOpen(true);
       await loadGroup();
     } catch (err) {
-      const restriction = extractDiscordGuildRestriction(err);
+      const restriction = extractEventAccessDenial(err);
       if (restriction) {
         setAccessDenial(restriction);
         setGroup(null);
