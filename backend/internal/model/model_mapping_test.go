@@ -820,3 +820,59 @@ func TestMapDbEventGroupDiscordGuildsToDiscordGuilds_MapsFields(t *testing.T) {
 	assert.Equal(t, "Scrims", got[0].Name)
 	assert.Equal(t, model.MapDbEventGroupDiscordGuildToDiscordGuild(row), got[0])
 }
+
+// ============================================================
+// MapDbListHostBansRowToHostBan / MapDbListHostBansRowsToHostBans
+// ============================================================
+
+func TestMapDbListHostBansRowsToHostBans_EmptyIsNonNil(t *testing.T) {
+	got := model.MapDbListHostBansRowsToHostBans(nil)
+	require.NotNil(t, got)
+	assert.Empty(t, got)
+
+	payload, err := json.Marshal(got)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[]`, string(payload))
+}
+
+func TestMapDbListHostBansRowToHostBan_MapsProfile(t *testing.T) {
+	now := time.Now().Truncate(time.Millisecond)
+	userID := uuid.New()
+	name, display := "ash", "Ash"
+	row := db.ListHostBansRow{
+		ID:              uuid.New(),
+		CreatedAt:       now,
+		BannedDiscordID: "4242",
+		UserID:          &userID,
+		DiscordName:     &name,
+		DisplayName:     &display,
+	}
+
+	got := model.MapDbListHostBansRowToHostBan(row)
+
+	assert.Equal(t, row.ID, got.ID)
+	assert.Equal(t, now, got.CreatedAt)
+	assert.Equal(t, "4242", got.DiscordID)
+	require.NotNil(t, got.UserID)
+	assert.Equal(t, userID, *got.UserID)
+	assert.Equal(t, "ash", *got.DiscordName)
+	assert.Equal(t, "Ash", *got.DisplayName)
+	assert.Equal(t, []model.HostBan{got}, model.MapDbListHostBansRowsToHostBans([]db.ListHostBansRow{row}))
+}
+
+func TestMapDbListHostBansRowToHostBan_DeletedAccountKeepsNilProfile(t *testing.T) {
+	row := db.ListHostBansRow{ID: uuid.New(), BannedDiscordID: "4242"}
+
+	got := model.MapDbListHostBansRowToHostBan(row)
+
+	assert.Equal(t, "4242", got.DiscordID)
+	assert.Nil(t, got.UserID)
+	assert.Nil(t, got.DiscordName)
+	assert.Nil(t, got.DisplayName)
+
+	payload, err := json.Marshal(got)
+	require.NoError(t, err)
+	assert.Contains(t, string(payload), `"user_id":null`)
+	assert.Contains(t, string(payload), `"discord_name":null`)
+	assert.NotContains(t, string(payload), "image_url", "hosts must not receive the banned player's avatar")
+}

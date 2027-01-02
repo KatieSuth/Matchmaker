@@ -2,7 +2,7 @@
 
 // Registration card shown in the registration list and in each roster/subs/unplaced section of
 // TeamsPanel. Owns the per-player ellipsis menu (show details, swap, move, make host, attendance,
-// delete), the red "Absent" label for players the host marked as a no-show, and (host only)
+// delete, ban), the red "Absent" label for players the host marked as a no-show, and (host only)
 // an orange warning for players whose recent no-shows meet the deprioritization limit.
 import { EllipsisMenu, EllipsisMenuOption } from "@/app/_components/EllipsisMenu";
 import { EMPTY_VALUE } from "@/app/_lib/constants";
@@ -34,6 +34,7 @@ export function PlayerCard({
   isAbsent = false,
   onToggleAbsent,
   recentNoShowCount = 0,
+  onBanPlayer,
 }: {
   registration: EventRegistration;
   gameNumber: number;
@@ -57,6 +58,8 @@ export function PlayerCard({
   onToggleAbsent?: (placement: PlayerPlacement, absent: boolean) => void;
   /** Recent no-shows at this host when at/above the limit (host-only data); 0 hides the warning. */
   recentNoShowCount?: number;
+  /** Host-only. Opens the ban confirmation for this player; omit to hide "Ban Player". */
+  onBanPlayer?: (registration: EventRegistration) => void;
 }) {
   const canOpenMenu = isHostView || canEditRegistration;
   const canDelete =
@@ -126,6 +129,14 @@ export function PlayerCard({
     menuOptions.push({
       label: `Delete All`,
       onSelect: () => onDeleteAllFromUser(registration, gameNumber),
+      tone: "danger",
+    });
+  }
+  // Last so the most consequential action sits apart from routine roster actions.
+  if (isHostView && onBanPlayer && registration.user_id !== currentUserId) {
+    menuOptions.push({
+      label: "Ban Player",
+      onSelect: () => onBanPlayer(registration),
       tone: "danger",
     });
   }

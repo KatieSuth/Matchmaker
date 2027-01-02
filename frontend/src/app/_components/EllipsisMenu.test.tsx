@@ -99,4 +99,99 @@ describe("EllipsisMenu", () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+  it("styles danger options with red text and default options with soft text", async () => {
+    const user = userEvent.setup();
+    render(
+      <EllipsisMenu
+        options={[
+          { label: "Edit", onSelect: vi.fn() },
+          { label: "Delete", onSelect: vi.fn(), tone: "danger" },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+
+    expect(screen.getByRole("menuitem", { name: "Edit" })).toHaveClass("text-[var(--color-text-soft)]");
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toHaveClass("text-[var(--color-text-danger)]");
+    expect(screen.getByRole("menuitem", { name: "Edit" })).not.toHaveClass("text-[var(--color-text-danger)]");
+  });
+
+  it("exposes menu semantics tied to the trigger", async () => {
+    const user = userEvent.setup();
+    render(<EllipsisMenu options={[{ label: "Edit", onSelect: vi.fn() }]} ariaLabel="Registration actions" />);
+    const trigger = screen.getByRole("button", { name: "Registration actions" });
+    expect(trigger).not.toHaveAttribute("aria-controls");
+
+    await user.click(trigger);
+
+    const menu = screen.getByRole("menu", { name: "Registration actions" });
+    expect(trigger).toHaveAttribute("aria-controls", menu.id);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  });
+
+  it("focuses the first item on open and moves with Arrow, Home and End keys (wrapping)", async () => {
+    const user = userEvent.setup();
+    render(
+      <EllipsisMenu
+        options={[
+          { label: "One", onSelect: vi.fn() },
+          { label: "Two", onSelect: vi.fn() },
+          { label: "Three", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    const [one, two, three] = screen.getAllByRole("menuitem");
+    expect(one).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(two).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(three).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(one).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(three).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(one).toHaveFocus();
+  });
+
+  it("returns focus to the trigger on Escape", async () => {
+    const user = userEvent.setup();
+    render(<EllipsisMenu options={[{ label: "Edit", onSelect: vi.fn() }]} />);
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    await user.click(trigger);
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("returns focus to the trigger before running the selected action", async () => {
+    const user = userEvent.setup();
+    let focusedDuringSelect: Element | null = null;
+    render(
+      <EllipsisMenu
+        options={[{ label: "Edit", onSelect: () => (focusedDuringSelect = document.activeElement) }]}
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    await user.click(trigger);
+
+    await user.keyboard("{Enter}");
+
+    expect(focusedDuringSelect).toBe(trigger);
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes when Tab moves focus out of the menu", async () => {
+    const user = userEvent.setup();
+    render(<EllipsisMenu options={[{ label: "Edit", onSelect: vi.fn() }]} />);
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+
+    await user.tab();
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });

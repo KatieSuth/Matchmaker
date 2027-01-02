@@ -1070,6 +1070,7 @@ func (h *Handler) UpdateLobbyJoinCodeHandler(c *gin.Context) {
 }
 
 // PUT /registrations/:eventId/me
+// Creates or updates the caller's registration for one game; 403 when the host has banned them.
 func (h *Handler) UpsertMyRegistrationHandler(c *gin.Context) {
 	userUUID, ok := userIDFromContext(c)
 	if !ok {
@@ -1101,6 +1102,9 @@ func (h *Handler) UpsertMyRegistrationHandler(c *gin.Context) {
 	err = h.store.UpsertRegistrationForEvent(c.Request.Context(), eventID, userUUID, body.CanSubstitute, body.CanLobbyHost, duoRequest)
 	if err != nil {
 		switch {
+		case errors.Is(err, store.ErrBannedByHost):
+			slog.WarnContext(c.Request.Context(), "registration upsert rejected because user is banned by host", "user_id", userUUID, "event_id", eventID, "error", err)
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"status": "error", "message": bannedByHostMessage})
 		case errors.Is(err, store.ErrRegistrationClosed):
 			slog.WarnContext(c.Request.Context(), "registration upsert rejected because registration is closed", "user_id", userUUID, "event_id", eventID)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Registration is closed"})
@@ -1121,6 +1125,7 @@ func (h *Handler) UpsertMyRegistrationHandler(c *gin.Context) {
 }
 
 // PUT /registrations/group/:groupId/me
+// Sets the caller's registrations across a series; 403 when the host has banned them.
 func (h *Handler) UpsertMyGroupRegistrationsHandler(c *gin.Context) {
 	userUUID, ok := userIDFromContext(c)
 	if !ok {
@@ -1183,6 +1188,9 @@ func (h *Handler) UpsertMyGroupRegistrationsHandler(c *gin.Context) {
 		case errors.Is(err, store.ErrInvalidRegistration):
 			slog.WarnContext(c.Request.Context(), "group registration upsert rejected due to invalid registration payload", "user_id", userUUID, "group_id", groupID)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"status": "error", "message": "At least one event must be selected"})
+		case errors.Is(err, store.ErrBannedByHost):
+			slog.WarnContext(c.Request.Context(), "group registration upsert rejected because user is banned by host", "user_id", userUUID, "group_id", groupID, "error", err)
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"status": "error", "message": bannedByHostMessage})
 		case errors.Is(err, store.ErrRegistrationClosed):
 			slog.WarnContext(c.Request.Context(), "group registration upsert rejected because registration is closed", "user_id", userUUID, "group_id", groupID)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Registration is closed"})

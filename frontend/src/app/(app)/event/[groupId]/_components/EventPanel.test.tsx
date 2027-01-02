@@ -116,4 +116,19 @@ describe("EventPanel", () => {
     expect(screen.getByText("Absent")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+  it("passes onBanPlayer through to every registration card for the host", async () => {
+    const onBanPlayer = vi.fn();
+    const alice = buildEventRegistration({ user_id: "u1", display_name: "Alice" });
+    const bob = buildEventRegistration({ user_id: "u2", display_name: "Bob" });
+    const event = buildEventGroupEvent({ registrations: [alice, bob] });
+    const user = userEvent.setup();
+    render(<EventPanel {...baseProps({ event, isHostView: true, currentUserId: "host", onBanPlayer })} />);
+
+    const triggers = screen.getAllByRole("button", { name: "Registration actions" });
+    expect(triggers).toHaveLength(2);
+    await user.click(triggers[1]);
+    await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+
+    expect(onBanPlayer).toHaveBeenCalledWith(bob);
+  });
 });

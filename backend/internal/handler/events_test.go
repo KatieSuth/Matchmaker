@@ -1710,6 +1710,7 @@ func TestUpsertMyRegistrationHandler_StoreErrors(t *testing.T) {
 		err    error
 		status int
 	}{
+		{"banned by host", store.ErrBannedByHost, http.StatusForbidden},
 		{"closed", store.ErrRegistrationClosed, http.StatusBadRequest},
 		{"incomplete profile", store.ErrUserGameProfileIncomplete, http.StatusBadRequest},
 		{"not found", pgx.ErrNoRows, http.StatusNotFound},
@@ -1825,6 +1826,7 @@ func TestUpsertMyGroupRegistrationsHandler_StoreErrors(t *testing.T) {
 		err    error
 		status int
 	}{
+		{"banned by host", store.ErrBannedByHost, http.StatusForbidden},
 		{"invalid registration", store.ErrInvalidRegistration, http.StatusBadRequest},
 		{"registration closed", store.ErrRegistrationClosed, http.StatusBadRequest},
 		{"incomplete profile", store.ErrUserGameProfileIncomplete, http.StatusBadRequest},

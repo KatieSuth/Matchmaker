@@ -324,4 +324,76 @@ describe("PlayerCard", () => {
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+  describe("Ban Player option", () => {
+    const openMenu = async (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(screen.getByRole("button", { name: "Registration actions" }));
+
+    it.each([
+      ["a team player", teamPlacement],
+      ["a substitute", subPlacement],
+      ["an unplaced player", unplacedPlacement],
+      ["a pre-lock-in registration", undefined],
+    ])("is the last, danger-toned option for the host on %s", async (_label, placement) => {
+      const user = userEvent.setup();
+      render(
+        <PlayerCard
+          {...baseProps({
+            isHostView: true,
+            currentUserId: "host-1",
+            placement,
+            onSwap: vi.fn(),
+            onMoveToUnplaced: vi.fn(),
+            onMoveToSubs: vi.fn(),
+            onMakeLobbyHost: vi.fn(),
+            onToggleAbsent: vi.fn(),
+            onBanPlayer: vi.fn(),
+          })}
+        />,
+      );
+      await openMenu(user);
+
+      const items = screen.getAllByRole("menuitem");
+      const ban = screen.getByRole("menuitem", { name: "Ban Player" });
+      expect(items[items.length - 1]).toBe(ban);
+      expect(ban).toHaveClass("text-[var(--color-text-danger)]");
+    });
+
+    it("calls onBanPlayer with the registration when selected", async () => {
+      const user = userEvent.setup();
+      const onBanPlayer = vi.fn();
+      const registration = buildEventRegistration({ user_id: "user-1" });
+      render(<PlayerCard {...baseProps({ registration, isHostView: true, currentUserId: "host-1", onBanPlayer })} />);
+      await openMenu(user);
+
+      await user.click(screen.getByRole("menuitem", { name: "Ban Player" }));
+
+      expect(onBanPlayer).toHaveBeenCalledTimes(1);
+      expect(onBanPlayer).toHaveBeenCalledWith(registration);
+    });
+
+    it("is hidden on the host's own card", async () => {
+      const user = userEvent.setup();
+      render(<PlayerCard {...baseProps({ isHostView: true, currentUserId: "user-1", onBanPlayer: vi.fn() })} />);
+      await openMenu(user);
+      expect(screen.queryByRole("menuitem", { name: "Ban Player" })).not.toBeInTheDocument();
+    });
+
+    it("is hidden for non-hosts even when a handler is passed", async () => {
+      const user = userEvent.setup();
+      render(
+        <PlayerCard
+          {...baseProps({ isHostView: false, canEditRegistration: true, currentUserId: "user-1", onBanPlayer: vi.fn() })}
+        />,
+      );
+      await openMenu(user);
+      expect(screen.queryByRole("menuitem", { name: "Ban Player" })).not.toBeInTheDocument();
+    });
+
+    it("is hidden when no onBanPlayer handler is passed", async () => {
+      const user = userEvent.setup();
+      render(<PlayerCard {...baseProps({ isHostView: true, currentUserId: "host-1" })} />);
+      await openMenu(user);
+      expect(screen.queryByRole("menuitem", { name: "Ban Player" })).not.toBeInTheDocument();
+    });
+  });
 });

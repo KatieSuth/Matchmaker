@@ -1,6 +1,6 @@
 // Integration-style tests for the create/edit event form: validation, submit, read-only, delete.
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitFor } from "@testing-library/react";
 import { axe } from "@/test/axe";
 import { buildGame, buildGameMode, buildUser } from "@/test/fixtures";
@@ -15,6 +15,20 @@ vi.mock("next/navigation", () => import("@/test/nextNavigationMock"));
 const GAME = buildGame({ id: "game-1", name: "Valorant" });
 const MODE = buildGameMode({ id: "mode-1", game_id: "game-1", name: "5v5" });
 const USER = buildUser({ id: "user-1" });
+
+// Freeze "now" (Date only; setTimeout etc. stay real for user-event, waitFor and MSW) at a moment
+// when the hard-coded start times below are still upcoming, so the form's "cannot be in the past"
+// check doesn't start failing once those dates pass in real time.
+const FIXED_NOW = new Date("2026-11-15T12:00:00Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXED_NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function stubCatalog() {
   server.use(

@@ -1,12 +1,12 @@
 "use client";
 
-// Loads the event group detail payload, gates it behind the Discord-guild access check, and
+// Loads the event group detail payload, gates it behind the access check (host ban / Discord lock), and
 // tracks which game tab is active. This is the primary data source the rest of the page composes.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isCanceledError } from "@/app/_lib/http";
 import {
-  DiscordGuildRestrictionDetails,
-  extractDiscordGuildRestriction,
+  EventAccessDenial,
+  extractEventAccessDenial,
   fetchGameRanks,
 } from "@/app/_services/games";
 import { fetchEventGroup, fetchEventGroupAccess } from "@/app/_services/events";
@@ -21,7 +21,7 @@ export function useEventGroupData(
   const [group, setGroupState] = useState<EventGroupDetail | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const [accessChecking, setAccessChecking] = useState(false);
-  const [accessDenial, setAccessDenial] = useState<DiscordGuildRestrictionDetails | null>(null);
+  const [accessDenial, setAccessDenial] = useState<EventAccessDenial | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeEventId, setActiveEventIdState] = useState<string | null>(null);
   const [gameRanks, setGameRanks] = useState<GameRank[]>([]);
@@ -76,7 +76,7 @@ export function useEventGroupData(
       } catch (err) {
         const canceled = isCanceledError(err) || signal?.aborted;
         if (canceled) return;
-        const restriction = extractDiscordGuildRestriction(err);
+        const restriction = extractEventAccessDenial(err);
         if (restriction) {
           setAccessDenial(restriction);
           setGroup(null);
@@ -95,7 +95,7 @@ export function useEventGroupData(
     [groupId, user, setActiveEventId, setGroup],
   );
 
-  // Discord-guild access check runs before the first load; a successful check (or none required)
+  // Access check (host ban, then Discord lock) runs before the first load; a successful check (or none required)
   // is followed immediately by loadGroup.
   useEffect(() => {
     if (authLoading) return;
@@ -112,7 +112,7 @@ export function useEventGroupData(
         } catch (err) {
           const canceled = isCanceledError(err) || ac.signal.aborted;
           if (canceled) return;
-          const restriction = extractDiscordGuildRestriction(err);
+          const restriction = extractEventAccessDenial(err);
           if (restriction) {
             setAccessDenial(restriction);
             setGroup(null);

@@ -430,6 +430,10 @@ func main() {
 			users.DELETE("/me/games/:gameId", h.DeleteUsersMeGameHandler)
 			users.GET("/me/events", h.UsersMeEventsHandler)
 			users.GET("/me/discord/guilds", h.ListMyDiscordGuildsHandler)
+			users.GET("/me/bans", h.ListMyBansHandler)
+			users.GET("/me/bans/impact", h.GetMyBanImpactHandler)
+			users.POST("/me/bans", h.BanByDiscordNameHandler)
+			users.DELETE("/me/bans/:banId", h.UnbanHandler)
 		}
 
 		games := protected.Group("/games")
@@ -450,6 +454,8 @@ func main() {
 			events.PATCH("/:groupId/registration", h.UpdateEventGroupRegistrationStatusHandler)
 			events.POST("/:groupId/teams", h.CreateTeamsHandler)
 			events.DELETE("/:groupId/teams", h.DeleteTeamsHandler)
+			events.GET("/:groupId/bans/:userId/impact", h.GetBanImpactHandler)
+			events.POST("/:groupId/bans", h.BanPlayerHandler)
 		}
 
 		registrations := protected.Group("/registrations")

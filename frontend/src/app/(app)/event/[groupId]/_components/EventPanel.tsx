@@ -15,6 +15,7 @@ export function EventPanel({
   onShowDetails,
   onDeleteRegistrationForGame,
   onDeleteAllFromUser,
+  onBanPlayer,
   excessiveNoShows,
 }: {
   event: EventGroupEvent;
@@ -26,6 +27,8 @@ export function EventPanel({
   onShowDetails: (registration: EventRegistration) => void;
   onDeleteRegistrationForGame: (registration: EventRegistration, gameNumber: number) => void;
   onDeleteAllFromUser: (registration: EventRegistration, gameNumber: number) => void;
+  /** Host-only. Opens the ban confirmation for a player. */
+  onBanPlayer?: (registration: EventRegistration) => void;
   /** Host-only: user ID → recent no-show count for players at/above the deprioritization limit. */
   excessiveNoShows?: Record<string, number>;
 }) {
@@ -53,6 +56,7 @@ export function EventPanel({
             onDeleteAllFromUser={onDeleteAllFromUser}
             isAbsent={absentUserIds.has(registration.user_id)}
             recentNoShowCount={excessiveNoShows?.[registration.user_id] ?? 0}
+            onBanPlayer={onBanPlayer}
           />
         ))
       )}

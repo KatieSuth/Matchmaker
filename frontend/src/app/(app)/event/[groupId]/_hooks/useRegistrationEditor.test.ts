@@ -467,6 +467,33 @@ describe("useRegistrationEditor", () => {
       expect(result.current.registrationEditorOpen).toBe(false);
     });
 
+    it("denies access and closes the sheet when the host has banned the user mid-registration", async () => {
+      const group = groupWithOneEvent();
+      server.use(
+        http.put(`${TEST_API_URL}/users/me/games/:gameId`, () => new HttpResponse(null, { status: 204 })),
+        http.put(`${TEST_API_URL}/registrations/group/:groupId/me`, () =>
+          HttpResponse.json(
+            { status: "error", message: "You don't have access to this event.", details: { code: "event_access_denied" } },
+            { status: 403 },
+          ),
+        ),
+      );
+      const { result, options } = setupForSave({ group });
+      act(() => {
+        result.current.setRegistrationDraft((prev) => ({ ...prev, selected_event_ids: ["event-1"] }));
+        result.current.setUserGameDraft({ game_id: "game-1", in_game_name: "IGN", current_rank: "gold", peak_rank: "plat", show_rank: false });
+      });
+
+      await act(async () => {
+        await result.current.handleSaveRegistration();
+      });
+
+      expect(options.setAccessDenial).toHaveBeenCalledWith({ code: "event_access_denied" });
+      expect(options.setGroup).toHaveBeenCalledWith(null);
+      expect(result.current.registrationEditorOpen).toBe(false);
+      expect(result.current.registrationError).toBeNull();
+    });
+
     it("keeps the sheet open and surfaces a combined error when the registration save fails for another reason", async () => {
       const group = groupWithOneEvent();
       server.use(

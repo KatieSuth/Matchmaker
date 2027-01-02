@@ -1,6 +1,7 @@
 // Client calls for event groups, registration, and host actions (uses axios + auth interceptors).
 import api from "@/app/_lib/axios";
 import {
+  BanImpact,
   EventGroupDetail,
   EventsPage,
   EventSortLogic,
@@ -111,6 +112,17 @@ export async function moveUnplacedToSubs(eventId: string, userId: string, lobbyI
 /** Event host or lobby host. Sets or clears the lobby join code / invite path. */
 export async function updateLobbyJoinCode(lobbyId: string, joinCode: string | null): Promise<void> {
   await api.patch(`/lobbies/${lobbyId}/join-code`, { join_code: joinCode });
+}
+
+/** Host-only. Previews which of the host's upcoming series a ban would affect; writes nothing. */
+export async function fetchBanImpact(groupId: string, userId: string, signal?: AbortSignal): Promise<BanImpact> {
+  const res = await api.get<BanImpact>(`/events/${groupId}/bans/${userId}/impact`, signal ? { signal } : undefined);
+  return res.data;
+}
+
+/** Host-only. Bans a player from all of the host's events and removes them from upcoming games. */
+export async function banPlayer(groupId: string, userId: string): Promise<void> {
+  await api.post(`/events/${groupId}/bans`, { user_id: userId });
 }
 
 export async function deleteEventGroup(groupId: string): Promise<void> {

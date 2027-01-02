@@ -28,6 +28,12 @@ export interface PendingDeleteAction {
   registrationsInGroup: number;
 }
 
+/** The player a host is about to ban (drives the ban confirmation sheet). */
+export interface PendingBan {
+  userId: string;
+  userName: string;
+}
+
 /** Identifies a roster/sub/unplaced player within a locked-in game for host swap actions. */
 export interface PlayerPlacement {
   eventId: string;

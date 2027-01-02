@@ -18,6 +18,12 @@ import (
 // ErrDiscordGuildRestricted means the viewer is not in a required Discord server (expected 403).
 var ErrDiscordGuildRestricted = errors.New("discord guild restricted")
 
+// errEventAccessBanned means the group's host banned the viewer (expected 403 with no event details).
+var errEventAccessBanned = errors.New("viewer is banned by the event host")
+
+// eventAccessDeniedMessage is deliberately generic: a banned viewer learns nothing about the event or host.
+const eventAccessDeniedMessage = "You don't have access to this event."
+
 // errDiscordGuildNotMember means the host selected a server they do not belong to.
 var errDiscordGuildNotMember = errors.New("host is not a member of a selected discord guild")
 
@@ -43,8 +49,10 @@ func (e *discordGuildRestriction) Unwrap() error {
 	return ErrDiscordGuildRestricted
 }
 
-// isEventDiscordAllowed reports whether userID may open or mutate a group under its Discord lock.
-// Owners and unrestricted groups (no junction rows) are allowed without calling Discord.
+// isEventDiscordAllowed reports whether userID may open or mutate a group. Owners are always
+// allowed; anyone the owner banned is refused (errEventAccessBanned) before the Discord lock is
+// evaluated, so the lock's event title and server names never reach them. Unrestricted groups
+// (no junction rows) are allowed without calling Discord.
 func (h *Handler) isEventDiscordAllowed(ctx context.Context, groupID, userID uuid.UUID) error {
 	ownerID, title, named, err := h.store.GetEventGroupAccessMeta(ctx, groupID)
 	if err != nil {
@@ -52,6 +60,13 @@ func (h *Handler) isEventDiscordAllowed(ctx context.Context, groupID, userID uui
 	}
 	if userID == ownerID {
 		return nil
+	}
+	banned, err := h.store.IsUserBannedByHost(ctx, ownerID, userID)
+	if err != nil {
+		return err
+	}
+	if banned {
+		return errEventAccessBanned
 	}
 	guilds, err := h.store.ListEventGroupDiscordGuilds(ctx, groupID)
 	if err != nil {
@@ -103,7 +118,8 @@ func (h *Handler) writeDiscordGuildRestriction(c *gin.Context, userID, groupID u
 	})
 }
 
-// requireEventDiscordAllowed runs the lock check and writes 403/404/500 as needed. False means aborted.
+// requireEventDiscordAllowed runs the host-ban and Discord lock checks and writes 403/404/500 as
+// needed. False means aborted.
 func (h *Handler) requireEventDiscordAllowed(c *gin.Context, groupID, userID uuid.UUID) bool {
 	err := h.isEventDiscordAllowed(c.Request.Context(), groupID, userID)
 	if err == nil {
@@ -111,6 +127,15 @@ func (h *Handler) requireEventDiscordAllowed(c *gin.Context, groupID, userID uui
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		c.Abort()
+		return false
+	}
+	if errors.Is(err, errEventAccessBanned) {
+		slog.WarnContext(c.Request.Context(), "event access denied: viewer banned by host", "user_id", userID, "event_group_id", groupID)
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+			"status":  "error",
+			"message": eventAccessDeniedMessage,
+			"details": gin.H{"code": "event_access_denied"},
+		})
 		return false
 	}
 	var restricted *discordGuildRestriction

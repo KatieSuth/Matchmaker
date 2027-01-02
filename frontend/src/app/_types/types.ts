@@ -203,6 +203,46 @@ export interface CreateTeamsResponse {
   sub_capacity_adjusted: boolean;
 }
 
+/** One of the host's upcoming series affected by banning a player (GET /events/:groupId/bans/:userId/impact). */
+export interface BanImpactGroup {
+  group_id: string;
+  /** Empty when the series is unnamed. */
+  name: string;
+  /** True for the series the host is acting from. */
+  is_current_group: boolean;
+  registration_count: number;
+  /** The player is on a team and no game in the series has started: all its teams will be deleted. */
+  teams_will_be_deleted: boolean;
+  /** The player is on a team in an upcoming game of a started series: the ban is blocked. */
+  blocked_by_team: boolean;
+  /** 1-based game numbers in the series where the player blocks the ban. */
+  blocking_game_numbers: number[];
+}
+
+export interface BanImpact {
+  groups: BanImpactGroup[];
+  blocked: boolean;
+}
+
+/**
+ * A player the current user has banned from their events. The ban is keyed on `discord_id`; the
+ * profile fields are null when no account with that Discord ID exists any more.
+ */
+export interface HostBan {
+  id: string;
+  created_at: string;
+  discord_id: string;
+  user_id: string | null;
+  discord_name: string | null;
+  display_name: string | null;
+}
+
+export interface HostBansPage {
+  bans: HostBan[];
+  has_more: boolean;
+  next_cursor: string;
+}
+
 export interface CompleteAuthResponse {
   access_token: string;
 }

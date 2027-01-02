@@ -25,6 +25,7 @@ export function TeamsPanel({
   onShowDetails,
   onDeleteRegistrationForGame,
   onDeleteAllFromUser,
+  onBanPlayer,
   onSwapPlayer,
   onMoveToUnplaced,
   onMoveToSubs,
@@ -44,6 +45,8 @@ export function TeamsPanel({
   onShowDetails: (registration: EventRegistration) => void;
   onDeleteRegistrationForGame: (registration: EventRegistration, gameNumber: number) => void;
   onDeleteAllFromUser: (registration: EventRegistration, gameNumber: number) => void;
+  /** Host-only. Opens the ban confirmation for a player. */
+  onBanPlayer?: (registration: EventRegistration) => void;
   onSwapPlayer?: (placement: PlayerPlacement) => void;
   onMoveToUnplaced?: (placement: PlayerPlacement) => void;
   onMoveToSubs?: (placement: PlayerPlacement) => void;
@@ -134,6 +137,7 @@ export function TeamsPanel({
                     onMakeLobbyHost={onMakeLobbyHost}
                     isAbsent={absentUserIds.has(player.user_id)}
                     recentNoShowCount={excessiveNoShows?.[player.user_id] ?? 0}
+                    onBanPlayer={onBanPlayer}
                     onToggleAbsent={gameStarted ? onToggleAbsent : undefined}
                   />
                 ))}
@@ -172,6 +176,7 @@ export function TeamsPanel({
               showDuoRequest
               isAbsent={absentUserIds.has(player.user_id)}
               recentNoShowCount={excessiveNoShows?.[player.user_id] ?? 0}
+              onBanPlayer={onBanPlayer}
               placement={{
                 eventId: event.id,
                 userId: player.user_id,
@@ -212,6 +217,7 @@ export function TeamsPanel({
               showDuoRequest
               isAbsent={absentUserIds.has(registration.user_id)}
               recentNoShowCount={excessiveNoShows?.[registration.user_id] ?? 0}
+              onBanPlayer={onBanPlayer}
               placement={{
                 eventId: event.id,
                 userId: registration.user_id,

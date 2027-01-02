@@ -7,7 +7,7 @@ import { buildGame, buildUser, buildUserGame } from "@/test/fixtures";
 import { server } from "@/test/msw/server";
 import { TEST_API_URL } from "@/test/constants";
 import { mockRouter, resetNextNavigationMock } from "@/test/nextNavigationMock";
-import { renderWithProviders, screen, userEvent } from "@/test/render";
+import { renderWithProviders, screen, userEvent, within } from "@/test/render";
 import UserPreferencesForm from "./UserPreferencesForm";
 
 vi.mock("next/navigation", () => import("@/test/nextNavigationMock"));
@@ -38,6 +38,15 @@ describe("UserPreferencesForm", () => {
   it("shows a loading state until games and user games have loaded", () => {
     renderWithProviders(<UserPreferencesForm />, { user: USER, isAuthenticated: true, isLoading: false });
     expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+
+  it("shows the Data and Privacy section, separate from saving the profile, once data arrives", async () => {
+    renderWithProviders(<UserPreferencesForm />, { user: USER, isAuthenticated: true, isLoading: false });
+
+    const section = await screen.findByRole("region", { name: "Data and Privacy" });
+    expect(within(section).queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Discord username" })).toBeInTheDocument();
+    expect(await screen.findByText("You haven't banned anyone.")).toBeInTheDocument();
   });
 
   it("hydrates the settings heading and Discord identity once data arrives", async () => {

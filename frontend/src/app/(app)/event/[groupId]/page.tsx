@@ -5,6 +5,7 @@
 // ./_hooks, ./_components, and ./_lib; this file is orchestration only.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { BanPlayerSheet } from "@/app/_components/BanPlayerSheet";
 import { LobbyHostAssignmentBanner } from "@/app/_components/LobbyHostAssignmentBanner";
 import { useAuth } from "@/app/_context/AuthContext";
 import { useCopyStatus } from "@/app/_hooks/useCopyStatus";
@@ -31,6 +32,7 @@ import { MoveToSubsSheet } from "./_components/sheets/MoveToSubsSheet";
 import { RegistrationDetailsSheet } from "./_components/sheets/RegistrationDetailsSheet";
 import { SubCapacitySheet } from "./_components/sheets/SubCapacitySheet";
 import { SwapPlayerSheet } from "./_components/sheets/SwapPlayerSheet";
+import { useBanPlayer } from "./_hooks/useBanPlayer";
 import { useDeleteRegistration } from "./_hooks/useDeleteRegistration";
 import { useEventGroupData } from "./_hooks/useEventGroupData";
 import { useHostRosterActions } from "./_hooks/useHostRosterActions";
@@ -133,6 +135,7 @@ export default function EventGroupPage() {
     openDeleteAllForCurrentUserConfirmation: deleteRegistration.openDeleteAllForCurrentUserConfirmation,
   });
   const hostActions = useHostRosterActions(group, loadGroup, setWorking, setPageError);
+  const banPlayer = useBanPlayer(group, loadGroup, setWorking);
   const joinLobby = useJoinLobbySheet(group, user, isHost, loadGroup, setWorking, setToast);
 
   const { status: shareStatus, copy: copyShareLink } = useCopyStatus();
@@ -211,8 +214,22 @@ export default function EventGroupPage() {
     return (
       <div className="flex-1 flex items-center justify-center">
         <p className="text-sm text-[var(--color-text-muted)]">
-          {accessChecking ? "Checking Discord server membership..." : "Loading event group..."}
+          {accessChecking ? "Checking event access..." : "Loading event group..."}
         </p>
+      </div>
+    );
+  }
+
+  // A host ban gets a deliberately generic card: no event title, host or server names.
+  if (accessDenial?.code === "event_access_denied") {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
+        <div className="card w-full max-w-lg rounded-xl p-6 flex flex-col gap-3">
+          <h1 className="text-lg font-semibold text-[var(--color-text)]">No access</h1>
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
+            You don&apos;t have access to this event.
+          </p>
+        </div>
       </div>
     );
   }
@@ -390,6 +407,7 @@ export default function EventGroupPage() {
                       onDeleteAllFromUser={(registration, gameNumber) =>
                         deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                       }
+                      onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
                       onSwapPlayer={isHost ? hostActions.openSwapSheet : undefined}
                       onMoveToUnplaced={isHost ? hostActions.handleMoveToUnplaced : undefined}
                       onMoveToSubs={isHost ? hostActions.handleMoveToSubs : undefined}
@@ -414,6 +432,7 @@ export default function EventGroupPage() {
                       onDeleteAllFromUser={(registration, gameNumber) =>
                         deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                       }
+                      onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
                     />
                   )}
                   <div className="flex justify-end">
@@ -460,6 +479,7 @@ export default function EventGroupPage() {
                 onDeleteAllFromUser={(registration, gameNumber) =>
                   deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                 }
+                onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
                 onSwapPlayer={isHost ? hostActions.openSwapSheet : undefined}
                 onMoveToUnplaced={isHost ? hostActions.handleMoveToUnplaced : undefined}
                 onMoveToSubs={isHost ? hostActions.handleMoveToSubs : undefined}
@@ -484,6 +504,7 @@ export default function EventGroupPage() {
                 onDeleteAllFromUser={(registration, gameNumber) =>
                   deleteRegistration.openDeleteConfirmation(registration, gameNumber, "all")
                 }
+                onBanPlayer={isHost ? banPlayer.openBanSheet : undefined}
               />
             )}
             <div className="flex justify-end">
@@ -552,6 +573,18 @@ export default function EventGroupPage() {
         deletingSelf={deleteRegistration.deletingSelf}
         working={working}
         onConfirm={() => void deleteRegistration.handleDeleteRegistration()}
+      />
+
+      <BanPlayerSheet
+        isOpen={banPlayer.banSheetOpen}
+        onClose={banPlayer.closeBanSheet}
+        playerName={banPlayer.pendingBan?.userName ?? null}
+        impact={banPlayer.impact}
+        impactLoading={banPlayer.impactLoading}
+        impactError={banPlayer.impactError}
+        confirmError={banPlayer.confirmError}
+        working={working}
+        onConfirm={() => void banPlayer.confirmBan()}
       />
 
       <LobbyHostConfirmSheet
