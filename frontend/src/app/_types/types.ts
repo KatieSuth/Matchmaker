@@ -235,8 +235,6 @@ export interface HostBan {
   user_id: string | null;
   discord_name: string | null;
   display_name: string | null;
-  /** Discord avatar hash. */
-  image_url: string | null;
 }
 
 export interface HostBansPage {

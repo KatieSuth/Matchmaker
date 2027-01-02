@@ -300,7 +300,6 @@ export function buildHostBan(overrides: Partial<HostBan> = {}): HostBan {
     user_id: nextId("user"),
     discord_name: "banned_player",
     display_name: "Banned Player",
-    image_url: null,
     ...overrides,
   };
 }

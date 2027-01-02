@@ -64,7 +64,8 @@ func BuildBanImpact(rows []db.ListHostUpcomingRegistrationsForUserRow, currentGr
 }
 
 // HostBan is one entry in a host's ban list. DiscordID is the durable ban key; the profile fields
-// (UserID, DiscordName, DisplayName, ImageUrl) are nil when no account with that Discord ID exists.
+// (UserID, DiscordName, DisplayName) are nil when no account with that Discord ID exists. The
+// banned player's avatar is deliberately not included: hosts don't get to see it.
 type HostBan struct {
 	ID          uuid.UUID  `json:"id"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -72,7 +73,6 @@ type HostBan struct {
 	UserID      *uuid.UUID `json:"user_id"`
 	DiscordName *string    `json:"discord_name"`
 	DisplayName *string    `json:"display_name"`
-	ImageUrl    *string    `json:"image_url"`
 }
 
 // MapDbListHostBansRowToHostBan maps a ban-list row to the API model; nullable profile columns
@@ -85,7 +85,6 @@ func MapDbListHostBansRowToHostBan(row db.ListHostBansRow) HostBan {
 		UserID:      row.UserID,
 		DiscordName: row.DiscordName,
 		DisplayName: row.DisplayName,
-		ImageUrl:    row.ImageUrl,
 	}
 }
 

@@ -165,7 +165,7 @@ func TestHostBanByDiscordName_BlocksRegistration(t *testing.T) {
 		[]store.RegistrationUpsertItem{{EventID: events[0]}}, nil), store.ErrBannedByHost)
 }
 
-// Lookup is exact and the shared checks (self, missing Discord ID) still apply.
+// Lookup must match the whole username and the shared checks (self, missing Discord ID) still apply.
 func TestHostBanByDiscordName_Errors(t *testing.T) {
 	f := newBanFixture(t)
 	noDiscordIDName := "no-discord-id-" + uuid.NewString()
@@ -178,10 +178,10 @@ func TestHostBanByDiscordName_Errors(t *testing.T) {
 		want        error
 	}{
 		{name: "unknown username", discordName: "nobody-" + uuid.NewString(), want: store.ErrBanTargetNotFound},
-		{name: "different case", discordName: strings.ToUpper(*f.target.DiscordName), want: store.ErrBanTargetNotFound},
 		{name: "partial match", discordName: (*f.target.DiscordName)[:6], want: store.ErrBanTargetNotFound},
 		{name: "surrounding whitespace", discordName: " " + *f.target.DiscordName, want: store.ErrBanTargetNotFound},
 		{name: "own username", discordName: *f.host.DiscordName, want: store.ErrCannotBanSelf},
+		{name: "own username in capitals", discordName: strings.ToUpper(*f.host.DiscordName), want: store.ErrCannotBanSelf},
 		{name: "account without discord id", discordName: noDiscordIDName, want: store.ErrBanTargetNotFound},
 	}
 	for _, tc := range cases {
@@ -195,6 +195,25 @@ func TestHostBanByDiscordName_Errors(t *testing.T) {
 	}
 	n, _, _ := f.banRows(t)
 	assert.Equal(t, 0, n)
+}
+
+// Discord usernames are lowercase, so capitals in what the host types don't matter.
+func TestHostBanByDiscordName_IgnoresCase(t *testing.T) {
+	f := newBanFixture(t)
+	_, events := f.series(t, f.host.ID, "Mine", 24*time.Hour)
+	f.register(t, events[0], f.target.ID, false, false)
+	upper := strings.ToUpper(*f.target.DiscordName)
+	require.NotEqual(t, *f.target.DiscordName, upper, "fixture username must contain letters")
+
+	impact, err := f.s.GetBanImpactByDiscordName(f.ctx, f.host.ID, upper)
+	require.NoError(t, err)
+	require.Len(t, impact.Groups, 1)
+
+	bannedID, err := f.s.BanUserByDiscordName(f.ctx, f.host.ID, upper, defaultMatchmakingSettings())
+	require.NoError(t, err)
+	assert.Equal(t, f.target.ID, bannedID)
+	n, _, _ := f.banRows(t)
+	assert.Equal(t, 1, n)
 }
 
 func TestListHostBans_Empty(t *testing.T) {
@@ -234,7 +253,6 @@ func TestListHostBans_OrderingAndProfiles(t *testing.T) {
 	require.NotNil(t, bans[1].UserID)
 	assert.Equal(t, f.target.ID, *bans[1].UserID)
 	assert.Equal(t, *f.target.DiscordName, *bans[1].DiscordName)
-	assert.Equal(t, f.target.ImageUrl, bans[1].ImageUrl)
 }
 
 // A banned player who deleted their account and signed in again shows their new account.

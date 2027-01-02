@@ -22,8 +22,8 @@ type banPlayerRequest struct {
 // banTargetNotFoundMessage is the 404 message when a ban started from an event names an unknown player.
 const banTargetNotFoundMessage = "Player not found"
 
-// banDiscordNameNotFoundMessage is the 404 message when no account has the exact Discord username.
-const banDiscordNameNotFoundMessage = "No player found with that exact Discord username"
+// banDiscordNameNotFoundMessage is the 404 message when no account has that Discord username.
+const banDiscordNameNotFoundMessage = "No player found with that Discord username"
 
 type banByDiscordNameRequest struct {
 	DiscordName string `json:"discord_name"`
@@ -147,8 +147,8 @@ func (h *Handler) ListMyBansHandler(c *gin.Context) {
 }
 
 // GET /users/me/bans/impact?discord_name=
-// Previews banning the player with exactly this Discord username from all of the current user's
-// events, using the same rules as GetBanImpactHandler. Surrounding whitespace is ignored.
+// Previews banning the player with this Discord username (ignoring case) from all of the current
+// user's events, using the same rules as GetBanImpactHandler. Surrounding whitespace is ignored.
 func (h *Handler) GetMyBanImpactHandler(c *gin.Context) {
 	hostID, ok := userIDFromContext(c)
 	if !ok {
@@ -168,9 +168,9 @@ func (h *Handler) GetMyBanImpactHandler(c *gin.Context) {
 }
 
 // POST /users/me/bans
-// Bans the player with exactly body.discord_name from all of the current user's events, with the
-// same checks and effects as BanPlayerHandler (see store.BanUserByDiscordName). 409 when they must
-// be swapped off a team first.
+// Bans the player with Discord username body.discord_name (ignoring case) from all of the current
+// user's events, with the same checks and effects as BanPlayerHandler (see
+// store.BanUserByDiscordName). 409 when they must be swapped off a team first.
 func (h *Handler) BanByDiscordNameHandler(c *gin.Context) {
 	hostID, ok := userIDFromContext(c)
 	if !ok {

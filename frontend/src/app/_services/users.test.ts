@@ -58,7 +58,7 @@ describe("fetchMyBans", () => {
 });
 
 describe("fetchBanImpactByDiscordName", () => {
-  it("GETs the impact for the exact username and returns the parsed body", async () => {
+  it("GETs the impact for the username and returns the parsed body", async () => {
     const impact = buildBanImpact({ groups: [buildBanImpactGroup({ teams_will_be_deleted: true })] });
     let name: string | null = null;
     server.use(

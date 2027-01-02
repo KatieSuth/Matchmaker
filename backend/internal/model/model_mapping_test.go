@@ -838,7 +838,7 @@ func TestMapDbListHostBansRowsToHostBans_EmptyIsNonNil(t *testing.T) {
 func TestMapDbListHostBansRowToHostBan_MapsProfile(t *testing.T) {
 	now := time.Now().Truncate(time.Millisecond)
 	userID := uuid.New()
-	name, display, image := "ash", "Ash", "avatar-hash"
+	name, display := "ash", "Ash"
 	row := db.ListHostBansRow{
 		ID:              uuid.New(),
 		CreatedAt:       now,
@@ -846,7 +846,6 @@ func TestMapDbListHostBansRowToHostBan_MapsProfile(t *testing.T) {
 		UserID:          &userID,
 		DiscordName:     &name,
 		DisplayName:     &display,
-		ImageUrl:        &image,
 	}
 
 	got := model.MapDbListHostBansRowToHostBan(row)
@@ -858,7 +857,6 @@ func TestMapDbListHostBansRowToHostBan_MapsProfile(t *testing.T) {
 	assert.Equal(t, userID, *got.UserID)
 	assert.Equal(t, "ash", *got.DiscordName)
 	assert.Equal(t, "Ash", *got.DisplayName)
-	assert.Equal(t, "avatar-hash", *got.ImageUrl)
 	assert.Equal(t, []model.HostBan{got}, model.MapDbListHostBansRowsToHostBans([]db.ListHostBansRow{row}))
 }
 
@@ -871,10 +869,10 @@ func TestMapDbListHostBansRowToHostBan_DeletedAccountKeepsNilProfile(t *testing.
 	assert.Nil(t, got.UserID)
 	assert.Nil(t, got.DiscordName)
 	assert.Nil(t, got.DisplayName)
-	assert.Nil(t, got.ImageUrl)
 
 	payload, err := json.Marshal(got)
 	require.NoError(t, err)
 	assert.Contains(t, string(payload), `"user_id":null`)
 	assert.Contains(t, string(payload), `"discord_name":null`)
+	assert.NotContains(t, string(payload), "image_url", "hosts must not receive the banned player's avatar")
 }

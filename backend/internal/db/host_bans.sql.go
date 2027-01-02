@@ -59,8 +59,7 @@ SELECT HB.id,
        HB.banned_discord_id,
        U.id AS user_id,
        U.discord_name,
-       U.display_name,
-       U.image_url
+       U.display_name
 FROM host_bans AS HB
 LEFT JOIN users AS U ON U.discord_id = HB.banned_discord_id
 WHERE HB.host_id = $1
@@ -84,7 +83,6 @@ type ListHostBansRow struct {
 	UserID          *uuid.UUID
 	DiscordName     *string
 	DisplayName     *string
-	ImageUrl        *string
 }
 
 // The host's bans, newest first, keyset-paginated on (created_at, id). The player is joined on the
@@ -112,7 +110,6 @@ func (q *Queries) ListHostBans(ctx context.Context, arg ListHostBansParams) ([]L
 			&i.UserID,
 			&i.DiscordName,
 			&i.DisplayName,
-			&i.ImageUrl,
 		); err != nil {
 			return nil, err
 		}

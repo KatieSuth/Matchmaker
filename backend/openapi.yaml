@@ -524,8 +524,8 @@ paths:
       summary: Ban a player by Discord username
       operationId: banByDiscordName
       description: >-
-        Bans the player whose Discord username matches `discord_name` exactly (case-sensitive;
-        surrounding whitespace is ignored) from all of the authenticated user's events. Applies the
+        Bans the player whose Discord username matches `discord_name` (case-insensitive,
+        since Discord usernames are lowercase; surrounding whitespace is ignored) from all of the authenticated user's events. Applies the
         same checks and effects as `POST /events/{groupId}/bans`, without needing an event: the
         player is removed from the user's upcoming games, series where they were on a team (with no
         game started) have their teams deleted, and games that already started are left unchanged.
@@ -550,7 +550,7 @@ paths:
         "401":
           description: Missing or invalid JWT
         "404":
-          description: No player found with that exact Discord username
+          description: No player found with that Discord username
           content:
             application/json:
               schema:
@@ -618,7 +618,7 @@ paths:
       operationId: getMyBanImpact
       description: >-
         Previews `POST /users/me/bans` for the player whose Discord username matches `discord_name`
-        exactly, using the same rules as `GET /events/{groupId}/bans/{userId}/impact`. No series is
+        (case-insensitive), using the same rules as `GET /events/{groupId}/bans/{userId}/impact`. No series is
         marked `is_current_group`. Writes nothing.
       security:
         - bearerAuth: []
@@ -645,7 +645,7 @@ paths:
         "401":
           description: Missing or invalid JWT
         "404":
-          description: No player found with that exact Discord username
+          description: No player found with that Discord username
           content:
             application/json:
               schema:
@@ -2872,7 +2872,7 @@ components:
           description: Exact Discord username of the player to ban (case-sensitive)
     HostBan:
       type: object
-      required: [id, created_at, discord_id, user_id, discord_name, display_name, image_url]
+      required: [id, created_at, discord_id, user_id, discord_name, display_name]
       properties:
         id:
           type: string
@@ -2891,9 +2891,6 @@ components:
           type: ["string", "null"]
         display_name:
           type: ["string", "null"]
-        image_url:
-          type: ["string", "null"]
-          description: Discord avatar hash
     HostBansResponse:
       type: object
       required: [bans, has_more, next_cursor]

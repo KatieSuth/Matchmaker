@@ -247,84 +247,87 @@ export default function UserPreferencesForm() {
           </div>
 
           {/* ── Preferences ──────────────────────────────────── */}
-          <div className="card rounded-xl p-5 flex flex-col gap-5 relative overflow-hidden">
-            <div className="absolute top-0 left-4 right-4 h-px bg-top-edge opacity-20 rounded-full" />
+          <div className="flex flex-col gap-3">
             <SectionDivider title="Preferences" />
 
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="preferences-display-name"
-                className={`text-xs font-medium tracking-wide ${
-                  displayNameOverLimit ? "text-[var(--color-text-danger)]" : "text-[var(--color-text-soft)]"
-                }`}
-              >
-                Display Name ({displayNameCodePoints}/{DISPLAY_NAME_MAX_RUNES})
-              </label>
-              <Controller
-                name="display_name"
-                control={control}
-                render={({ field }) => (
-                  <input
-                    {...field}
-                    id="preferences-display-name"
-                    type="text"
-                    autoComplete="off"
-                    placeholder="Optional public name"
-                    className={inputCls}
-                  />
-                )}
-              />
-              {errors.display_name && (
-                <p className="text-xs text-[var(--color-text-danger)]">{errors.display_name.message}</p>
-              )}
-            </div>
+            <div className="card rounded-xl p-5 flex flex-col gap-5 relative overflow-hidden">
+              <div className="absolute top-0 left-4 right-4 h-px bg-top-edge opacity-20 rounded-full" />
 
-            <Field
-              label="Pronouns"
-              htmlFor="preferences-pronouns"
-              error={errors.pronouns?.message}
-              hint="Shown on your public profile when display is enabled."
-            >
-              <input
-                {...register("pronouns")}
-                id="preferences-pronouns"
-                placeholder="e.g. they/them"
-                className={inputCls}
-              />
-            </Field>
-
-            <Controller
-              control={control}
-              name="show_pronouns"
-              render={({ field }) => (
-                <ToggleRow
-                  label="Display pronouns publicly"
-                  description={
-                    field.value
-                      ? "Visible to everyone in games you register for"
-                      : "Visible only to the host of games you register for"
-                  }
-                  checked={field.value}
-                  onChange={field.onChange}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="preferences-display-name"
+                  className={`text-xs font-medium tracking-wide ${
+                    displayNameOverLimit ? "text-[var(--color-text-danger)]" : "text-[var(--color-text-soft)]"
+                  }`}
+                >
+                  Display Name ({displayNameCodePoints}/{DISPLAY_NAME_MAX_RUNES})
+                </label>
+                <Controller
+                  name="display_name"
+                  control={control}
+                  render={({ field }) => (
+                    <input
+                      {...field}
+                      id="preferences-display-name"
+                      type="text"
+                      autoComplete="off"
+                      placeholder="Optional public name"
+                      className={inputCls}
+                    />
+                  )}
                 />
-              )}
-            />
+                {errors.display_name && (
+                  <p className="text-xs text-[var(--color-text-danger)]">{errors.display_name.message}</p>
+                )}
+              </div>
 
-            <Field label="Region" htmlFor="preferences-region" error={errors.region?.message}>
+              <Field
+                label="Pronouns"
+                htmlFor="preferences-pronouns"
+                error={errors.pronouns?.message}
+                hint="Shown on your public profile when display is enabled."
+              >
+                <input
+                  {...register("pronouns")}
+                  id="preferences-pronouns"
+                  placeholder="e.g. they/them"
+                  className={inputCls}
+                />
+              </Field>
+
               <Controller
                 control={control}
-                name="region"
+                name="show_pronouns"
                 render={({ field }) => (
-                  <Select
-                    inputId="preferences-region"
-                    value={field.value ?? ""}
-                    onChange={(v) => field.onChange(v || null)}
-                    placeholder="— No preference —"
-                    options={REGIONS.map((r) => ({ value: r, label: r }))}
+                  <ToggleRow
+                    label="Display pronouns publicly"
+                    description={
+                      field.value
+                        ? "Visible to everyone in games you register for"
+                        : "Visible only to the host of games you register for"
+                    }
+                    checked={field.value}
+                    onChange={field.onChange}
                   />
                 )}
               />
-            </Field>
+
+              <Field label="Region" htmlFor="preferences-region" error={errors.region?.message}>
+                <Controller
+                  control={control}
+                  name="region"
+                  render={({ field }) => (
+                    <Select
+                      inputId="preferences-region"
+                      value={field.value ?? ""}
+                      onChange={(v) => field.onChange(v || null)}
+                      placeholder="— No preference —"
+                      options={REGIONS.map((r) => ({ value: r, label: r }))}
+                    />
+                  )}
+                />
+              </Field>
+            </div>
           </div>
 
           {/* ── Games ────────────────────────────────────────── */}

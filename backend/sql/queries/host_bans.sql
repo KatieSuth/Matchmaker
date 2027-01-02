@@ -54,8 +54,7 @@ SELECT HB.id,
        HB.banned_discord_id,
        U.id AS user_id,
        U.discord_name,
-       U.display_name,
-       U.image_url
+       U.display_name
 FROM host_bans AS HB
 LEFT JOIN users AS U ON U.discord_id = HB.banned_discord_id
 WHERE HB.host_id = sqlc.arg(host_id)

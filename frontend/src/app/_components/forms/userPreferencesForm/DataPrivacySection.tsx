@@ -1,16 +1,14 @@
 "use client";
 
 // "Data and Privacy" settings: the players the current user has banned from their events (each
-// with an Unban action), and a form to ban someone by exact Discord username. Banning runs through
+// with an Unban action), and a form to ban someone by Discord username. Banning runs through
 // the same preview/confirm sheet and server-side rules as "Ban Player" on the event page.
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
-import Image from "next/image";
 import { BanPlayerSheet } from "@/app/_components/BanPlayerSheet";
 import { SectionDivider } from "@/app/_components/SectionDivider";
 import { useAuth } from "@/app/_context/AuthContext";
 import { useBanConfirmation } from "@/app/_hooks/useBanConfirmation";
 import { useCancelableFetch } from "@/app/_hooks/useCancelableFetch";
-import { discordAvatarUrl } from "@/app/_lib/constants";
 import { isCanceledError } from "@/app/_lib/http";
 import { inputCls } from "@/app/_lib/styles";
 import { formatUserDisplayLabel } from "@/app/_lib/userDisplayName";
@@ -178,7 +176,7 @@ export function DataPrivacySection() {
             Discord username
           </label>
           <p id={hintId} className="text-xs text-[var(--color-text-muted)] -mt-0.5">
-            The username must match the player&apos;s Discord username exactly, or no one will be banned.
+            Enter the player&apos;s full Discord username, not their display name, or no one will be banned.
           </p>
           <div className="flex gap-2">
             <input
@@ -288,13 +286,6 @@ function BanList({ bans, listError, hasMore, loadingMore, moreError, onLoadMore,
       <ul aria-label="Banned players" className="flex flex-col divide-y divide-white/5">
         {bans.map((ban) => (
           <li key={ban.id} className="flex items-center gap-3 py-2.5">
-            <Image
-              src={discordAvatarUrl(ban.discord_id, ban.image_url, 64)}
-              alt=""
-              width={32}
-              height={32}
-              className="rounded-full flex-shrink-0 ring-1 ring-white/10"
-            />
             <div className="min-w-0 flex-1">
               <p className="text-sm text-[var(--color-text)] truncate">{banLabel(ban)}</p>
               <p className="text-xs text-[var(--color-text-muted)]">

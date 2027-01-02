@@ -71,8 +71,8 @@ func TestListMyBansHandler_Success(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"has_more":true,"next_cursor":"next","bans":[
-		{"id":"`+banID.String()+`","created_at":"2026-11-01T12:00:00Z","discord_id":"4242","user_id":"`+userID.String()+`","discord_name":"ash","display_name":"Ash","image_url":null},
-		{"id":"`+banID.String()+`","created_at":"2026-11-01T12:00:00Z","discord_id":"9999","user_id":null,"discord_name":null,"display_name":null,"image_url":null}
+		{"id":"`+banID.String()+`","created_at":"2026-11-01T12:00:00Z","discord_id":"4242","user_id":"`+userID.String()+`","discord_name":"ash","display_name":"Ash"},
+		{"id":"`+banID.String()+`","created_at":"2026-11-01T12:00:00Z","discord_id":"9999","user_id":null,"discord_name":null,"display_name":null}
 	]}`, w.Body.String())
 	assert.False(t, logs.hasLevel(slog.LevelWarn))
 	assert.False(t, logs.hasLevel(slog.LevelError))
@@ -175,7 +175,7 @@ func TestBanByDiscordNameHandlers_StoreErrors(t *testing.T) {
 	}{
 		{"self", store.ErrCannotBanSelf, http.StatusBadRequest, "You can't ban yourself", slog.LevelWarn},
 		{"blocked", store.ErrBanBlockedByTeam, http.StatusConflict, "Swap this player with a substitute before banning", slog.LevelWarn},
-		{"target not found", store.ErrBanTargetNotFound, http.StatusNotFound, "No player found with that exact Discord username", slog.LevelWarn},
+		{"target not found", store.ErrBanTargetNotFound, http.StatusNotFound, "No player found with that Discord username", slog.LevelWarn},
 		{"db failure", errors.New("boom"), http.StatusInternalServerError, "", slog.LevelError},
 	}
 	for _, tc := range cases {
@@ -291,7 +291,8 @@ func TestBanByDiscordNameHandlers_Integration_BanListAndRegister(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }
 
-// End to end: the started-series block, self-ban and inexact usernames behave as in the event flow.
+// End to end: the started-series block, self-ban and unknown usernames behave as in the event flow,
+// and capitals in the username don't matter.
 func TestBanByDiscordNameHandlers_Integration_SameRules(t *testing.T) {
 	b := newBanIntegration(t)
 	groupID, _ := b.game(t, -time.Hour)
@@ -308,6 +309,11 @@ func TestBanByDiscordNameHandlers_Integration_SameRules(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	c, w = newMyBanImpactContext(b.host.ID, strings.ToUpper(*b.target.DiscordName))
+	h.GetMyBanImpactHandler(c)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"blocked":true`)
+
+	c, w = newMyBanImpactContext(b.host.ID, (*b.target.DiscordName)[:4])
 	h.GetMyBanImpactHandler(c)
 	assert.Equal(t, http.StatusNotFound, w.Code)
 

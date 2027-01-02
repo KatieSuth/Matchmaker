@@ -61,7 +61,7 @@ export async function fetchMyBans(cursor?: string, signal?: AbortSignal): Promis
   return res.data;
 }
 
-/** Previews banning the player whose Discord username is exactly discordName. */
+/** Previews banning the player whose Discord username is discordName (the server ignores case). */
 export async function fetchBanImpactByDiscordName(discordName: string, signal?: AbortSignal): Promise<BanImpact> {
   const res = await api.get<BanImpact>("/users/me/bans/impact", {
     params: { discord_name: discordName },
@@ -70,7 +70,7 @@ export async function fetchBanImpactByDiscordName(discordName: string, signal?: 
   return res.data;
 }
 
-/** Bans the player whose Discord username is exactly discordName from all of the current user's events. */
+/** Bans the player with Discord username discordName (the server ignores case) from all of the current user's events. */
 export async function banByDiscordName(discordName: string): Promise<void> {
   await api.post("/users/me/bans", { discord_name: discordName });
 }

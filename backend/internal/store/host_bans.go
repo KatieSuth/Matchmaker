@@ -98,10 +98,13 @@ func (s *PostgresStore) loadBanTarget(ctx context.Context, groupID, hostID, targ
 	return s.loadBanTargetForHost(ctx, hostID, targetUserID)
 }
 
-// resolveBanTargetByDiscordName finds the user whose Discord username is exactly discordName
-// (case-sensitive), returning ErrBanTargetNotFound when there is none.
+// resolveBanTargetByDiscordName finds the user with Discord username discordName, ignoring case,
+// returning ErrBanTargetNotFound when there is none.
 func (s *PostgresStore) resolveBanTargetByDiscordName(ctx context.Context, discordName string) (uuid.UUID, error) {
-	user, err := s.q.GetUserByName(ctx, &discordName)
+	// Discord usernames are always lowercase and are stored as Discord returns them, so lowercasing
+	// the input makes the lookup case-insensitive while keeping the exact, indexed match.
+	name := strings.ToLower(discordName)
+	user, err := s.q.GetUserByName(ctx, &name)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uuid.Nil, ErrBanTargetNotFound

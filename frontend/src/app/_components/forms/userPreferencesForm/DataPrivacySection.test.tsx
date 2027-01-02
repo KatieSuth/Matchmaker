@@ -1,5 +1,5 @@
 // Tests for the settings "Data and Privacy" section: ban list (loading, empty, errors, paging)
-// and banning by exact Discord username through the shared ban sheet.
+// and banning by Discord username through the shared ban sheet.
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { axe } from "@/test/axe";
@@ -32,7 +32,7 @@ async function submitUsername(user: ReturnType<typeof userEvent.setup>, name: st
 
 describe("DataPrivacySection", () => {
   describe("explanation", () => {
-    it("titles the section and explains what a ban does and that the username must match exactly", async () => {
+    it("titles the section and explains what a ban does and that the full username is needed", async () => {
       renderSection();
       expect(screen.getByRole("region", { name: "Data and Privacy" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Banned players" })).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe("DataPrivacySection", () => {
         ),
       ).toBeInTheDocument();
       expect(usernameInput()).toHaveAccessibleDescription(
-        "The username must match the player's Discord username exactly, or no one will be banned.",
+        "Enter the player's full Discord username, not their display name, or no one will be banned.",
       );
       await screen.findByText("You haven't banned anyone.");
     });
@@ -94,6 +94,16 @@ describe("DataPrivacySection", () => {
       expect(items[1]).toHaveTextContent("@misty");
       expect(items[2]).toHaveTextContent("Deleted account");
       expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    });
+
+    it("does not show banned players' avatars", async () => {
+      server.use(http.get(BANS_URL, () => HttpResponse.json(buildHostBansPage({ bans: [buildHostBan({ display_name: "Ash" })] }))));
+      renderSection();
+
+      const list = await screen.findByRole("list", { name: "Banned players" });
+      // Decorative avatars had alt="" (role "presentation"), so check both roles.
+      expect(within(list).queryAllByRole("img")).toHaveLength(0);
+      expect(within(list).queryAllByRole("presentation")).toHaveLength(0);
     });
 
     it("shows an alert when the list fails to load", async () => {
@@ -164,7 +174,7 @@ describe("DataPrivacySection", () => {
       expect(screen.getByText("Enter a Discord username.")).toBeInTheDocument();
       expect(usernameInput()).toHaveAttribute("aria-invalid", "true");
       expect(usernameInput()).toHaveAccessibleDescription(
-        "The username must match the player's Discord username exactly, or no one will be banned. Enter a Discord username.",
+        "Enter the player's full Discord username, not their display name, or no one will be banned. Enter a Discord username.",
       );
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(impactCalls).toBe(0);
@@ -221,10 +231,10 @@ describe("DataPrivacySection", () => {
       expect(await screen.findByRole("list", { name: "Banned players" })).toHaveTextContent("@ash");
     });
 
-    it("shows the not-found message in the sheet and blocks the ban when no username matches exactly", async () => {
+    it("shows the not-found message in the sheet and blocks the ban when no username matches", async () => {
       server.use(
         http.get(IMPACT_URL, () =>
-          HttpResponse.json({ status: "error", message: "No player found with that exact Discord username" }, { status: 404 }),
+          HttpResponse.json({ status: "error", message: "No player found with that Discord username" }, { status: 404 }),
         ),
       );
       const user = userEvent.setup();
@@ -232,7 +242,7 @@ describe("DataPrivacySection", () => {
 
       await submitUsername(user, "Ash");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("No player found with that exact Discord username");
+      expect(await screen.findByRole("alert")).toHaveTextContent("No player found with that Discord username");
       expect(screen.queryByText(/will be removed from your upcoming events/)).not.toBeInTheDocument();
       expect(sheetBanButton()).toBeDisabled();
     });
